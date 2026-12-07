@@ -1,7 +1,6 @@
 """Inference from the evaluated notebook exports in the repository's models directory."""
 
 import json
-import math
 from pathlib import Path
 import warnings
 
@@ -49,30 +48,44 @@ def _read_json(filename):
         raise ArtifactError(f"Gagal membaca {path}. Sediakan ekspor JSON notebook yang valid: {exc}") from exc
 
 
-def load_reference_stats() -> dict[str, dict[str, float]]:
+def load_reference_stats() -> dict[str, dict[str, float] | dict[str, dict[str, float]]]:
     """Read models/reference_stats.json, independent of the prediction pickles.
 
     Required JSON keys are p1, median, p99. Each maps total_bets, avg_bet,
     win_rate and avg_cashout to finite JSON numbers in original feature units.
     For each feature 0 <= p1 <= median <= p99, with win_rate bounded by 1.
+    Optional segment_medians maps each of the five SEGMENT_RISK names to the
+    same four nonnegative features, with win_rate in [0, 1]. Segment medians
+    may fall outside population P1–P99. Older exports omit segment_medians.
     Additional metadata in the export is ignored.
     """
     filename = "reference_stats.json"
     source = _read_json(filename)
-    stats = {}
-    for key in ("p1", "median", "p99"):
-        group = source.get(key) if isinstance(source, dict) else None
-        stats[key] = {}
+
+    def feature_values(group, key):
+        result = {}
         for feature in FEATURE_COLS:
             value = group.get(feature) if isinstance(group, dict) else None
-            if type(value) not in (int, float) or not 0 <= value <= np.finfo(float).max or not math.isfinite(value):
+            if type(value) not in (int, float) or not 0 <= value <= float(np.finfo(float).max):
                 raise ArtifactError(f"{filename}: {key}.{feature} harus berupa angka hingga dan non-negatif.")
-            stats[key][feature] = float(value)
+            if feature == "win_rate" and value > 1:
+                raise ArtifactError(f"{filename}: {key}.win_rate harus antara 0 dan 1.")
+            result[feature] = float(value)
+        return result
+
+    if not isinstance(source, dict):
+        raise ArtifactError(f"{filename} harus berupa objek JSON.")
+    stats = {key: feature_values(source.get(key), key) for key in ("p1", "median", "p99")}
     for feature in FEATURE_COLS:
         if not stats["p1"][feature] <= stats["median"][feature] <= stats["p99"][feature]:
             raise ArtifactError(f"{filename}: {feature} harus memenuhi p1 <= median <= p99.")
-    if stats["p99"]["win_rate"] > 1:
-        raise ArtifactError(f"{filename}: win_rate harus antara 0 dan 1.")
+    if "segment_medians" in source:
+        medians = source["segment_medians"]
+        if not isinstance(medians, dict) or set(medians) != set(SEGMENT_RISK):
+            raise ArtifactError(f"{filename}: segment_medians harus mencakup lima nama segmen PRD.")
+        stats["segment_medians"] = {
+            name: feature_values(group, f"segment_medians.{name}") for name, group in medians.items()
+        }
     return stats
 
 

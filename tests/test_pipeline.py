@@ -128,3 +128,27 @@ def test_labels_match_training_notebook():
     accounts, invalid = prepare(reference[AGGREGATED_REQUIRED_COLS])
     assert invalid.empty and len(accounts) == accounts.account_id.nunique() == 1111
     assert inference.predict(accounts).segment.tolist() == reference.segment.tolist()
+
+
+def test_segment_medians_export(monkeypatch, tmp_path):
+    monkeypatch.setattr(inference, "MODELS_DIR", tmp_path)
+    stats = {key: dict.fromkeys(FEATURE_COLS, .5) for key in ("p1", "median", "p99")}
+    medians = {name: dict.fromkeys(FEATURE_COLS, .75) for name in inference.SEGMENT_RISK}
+    stats["segment_medians"] = medians
+    path = tmp_path / "reference_stats.json"
+    path.write_text(json.dumps(stats))
+    assert inference.load_reference_stats() == stats
+    profile = next(iter(medians.values()))
+    for bad in [float("nan"), True, -1, 1.1, "0.2", None]:
+        profile["win_rate"] = bad
+        path.write_text(json.dumps(stats))
+        with pytest.raises(inference.ArtifactError, match=r"segment_medians.*win_rate"):
+            inference.load_reference_stats()
+    del profile["win_rate"]
+    path.write_text(json.dumps(stats))
+    with pytest.raises(inference.ArtifactError, match="win_rate"):
+        inference.load_reference_stats()
+    medians.popitem()
+    path.write_text(json.dumps(stats))
+    with pytest.raises(inference.ArtifactError, match="lima nama segmen"):
+        inference.load_reference_stats()

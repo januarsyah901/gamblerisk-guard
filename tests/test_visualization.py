@@ -6,6 +6,7 @@ from src.visualization import (
     plot_pca_2d,
     plot_pca_3d,
     plot_radar_comparison,
+    plot_radar_from_stats,
     plot_risk_distribution,
     plot_turnover_by_risk,
     plot_segment_comparison,
@@ -112,3 +113,30 @@ def test_segment_comparison_plots(ref_df):
 
     fig_summary = plot_segment_medians_summary(ref_df)
     assert fig_summary is not None
+
+
+def test_radar_from_exported_stats():
+    def profile(*values):
+        return dict(zip(FEATURE_COLS, values))
+
+    stats = {
+        "p1": profile(10, 100, .2, 2), "p99": profile(50, 300, .6, 2),
+        "median": profile(30, 150, .3, 2),
+        "segment_medians": {"Target Menengah": profile(20, 250, .4, 1)},
+    }
+    account = profile(5, 300, .8, 3)
+    population, segment, user = plot_radar_from_stats(account, stats, "Target Menengah").data
+    assert list(population.r) == pytest.approx([.5, .25, .25, .5, .5])
+    assert list(segment.r) == pytest.approx([.25, .75, .5, 0, .25])
+    assert list(user.r) == [0, 1, 1, 1, 0]
+    assert list(user.customdata)[:4] == list(account.values())
+    del stats["segment_medians"]
+    assert len(plot_radar_from_stats(account, stats, "Target Menengah").data) == 2
+
+
+def test_summary_from_exported_segment_medians():
+    medians = {"Target Menengah": dict(zip(FEATURE_COLS, [45, 75, .25, 3]))}
+    rows = pd.DataFrame.from_dict(medians, orient="index").rename_axis("segment").reset_index()
+    trace, = plot_segment_medians_summary(rows).data
+    assert trace.name == "Target Menengah"
+    assert list(trace.y) == [45, 75, .25, 3]

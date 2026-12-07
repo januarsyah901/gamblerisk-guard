@@ -347,6 +347,60 @@ def plot_radar_comparison(
     return fig
 
 
+def plot_radar_from_stats(values, stats, segment) -> go.Figure:
+    """Scale all profiles linearly between the same exported P1 and P99 per axis.
+
+    Outlying values are clipped to 0 or 1. A constant range places equal
+    values at 0.5. Without a median for the selected segment, only the
+    population and account are plotted. Hover values retain original units.
+    """
+    labels = ["Frekuensi (total_bets)", "Nominal (avg_bet)", "Win Rate", "Pengali (avg_cashout)"]
+    fig = go.Figure()
+
+    def add_profile(name, profile, color):
+        radii = []
+        original = []
+        for feature in FEATURE_COLS:
+            low, high = stats["p1"][feature], stats["p99"][feature]
+            value = profile[feature]
+            if value < low:
+                radius = 0
+            elif value > high:
+                radius = 1
+            else:
+                radius = (value - low) / (high - low) if high > low else 0.5
+            radii.append(radius)
+            original.append(value)
+        fig.add_trace(go.Scatterpolar(
+            name=name, r=radii + radii[:1], theta=labels + labels[:1],
+            customdata=original + original[:1], hovertemplate="%{theta}: %{customdata}",
+            fill="toself", line=dict(color=color),
+        ))
+
+    add_profile("Median Populasi", stats["median"], "#9CA3AF")
+    medians = stats.get("segment_medians", {})
+    if segment in medians:
+        add_profile(f"Median Segmen ({segment})", medians[segment], "#2563EB")
+    add_profile("Profil Akun Uji", values, "#DC2626")
+
+    fig.update_layout(
+        polar=dict(
+            radialaxis=dict(
+                visible=True,
+                range=[0, 1.05],
+                tickvals=[0.25, 0.5, 0.75, 1.0],
+                ticktext=["0,25", "0,50", "0,75", "1,00"]
+            )
+        ),
+        showlegend=True,
+        legend=dict(orientation="h", yanchor="bottom", y=-0.25, xanchor="center", x=0.5),
+        template="plotly_white",
+        margin=dict(l=40, r=40, t=30, b=60),
+        height=450
+    )
+    return fig
+
+
 def plot_risk_distribution(
     df: pd.DataFrame,
     as_donut: bool = False
@@ -469,7 +523,7 @@ def plot_segment_comparison(ref_df: pd.DataFrame, metric: str = "win_rate") -> g
 
 
 def plot_segment_medians_summary(ref_df: pd.DataFrame) -> go.Figure:
-    """Generates a multi-bar comparison chart summarizing normalized median profiles across 5 segments."""
+    """Plot medians in original units from profiles or one exported median row per segment."""
     metrics = ["total_bets", "avg_bet", "win_rate", "avg_cashout"]
     summary_data = []
 
