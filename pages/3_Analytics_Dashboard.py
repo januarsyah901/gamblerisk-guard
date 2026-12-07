@@ -1,4 +1,5 @@
 import math
+import os
 
 import numpy as np
 import pandas as pd
@@ -9,12 +10,14 @@ from pages.shared.scoring import (
     DISCLAIMER,
     load_reference_stats,
     load_synthetic_reference,
+    load_training_profiles,
     predicted_accounts,
     synthetic_radar,
 )
 from src.visualization import (
     plot_pca_2d,
     plot_pca_3d,
+    plot_radar_comparison,
     plot_risk_distribution,
     plot_segment_comparison,
     plot_segment_medians_summary,
@@ -34,8 +37,11 @@ if "scored_account" in st.session_state:
 session_results = pd.concat(sources.values(), ignore_index=True) if sources else pd.DataFrame()
 overlay = predicted_accounts(session_results) if sources else session_results
 
+training_path = os.environ.get("GAMBLERISK_UTS_REFERENCE")
+baseline = "data latih UTS" if training_path else "sintetis"
+
 tab_results, tab_training, tab_pca, tab_segments, tab_radar = st.tabs(
-    ["Prediksi sesi", "Median data latih", "PCA referensi sintetis", "Segmen sintetis", "Radar sintetis"]
+    ["Prediksi sesi", "Median data latih", f"PCA {baseline}", f"Segmen {baseline}", f"Radar {baseline}"]
 )
 
 with tab_results:
@@ -105,17 +111,17 @@ with tab_training:
             st.info("Median per segmen belum tersedia di reference_stats.json.")
 
 try:
-    reference = load_synthetic_reference()
-except (ValueError, FileNotFoundError) as exc:
+    reference = load_training_profiles(training_path) if training_path else load_synthetic_reference()
+except (ValueError, OSError) as exc:
     for tab in (tab_pca, tab_segments, tab_radar):
         with tab:
-            st.info(f"Profil referensi sintetis belum tersedia. {exc}")
+            st.info(f"Profil referensi {baseline} belum tersedia. {exc}")
     st.stop()
 
 segments = sorted(reference["segment"].unique())
 
 with st.sidebar:
-    st.header("Filter Referensi Sintetis")
+    st.header(f"Filter Referensi {baseline}")
     selected_segments = st.multiselect("Segmen perilaku", segments, default=segments)
     risks = sorted(reference["risk_level"].unique())
     selected_risks = st.multiselect("Level risiko referensi", risks, default=risks)
@@ -127,7 +133,7 @@ filtered_reference = reference.loc[
 with tab_pca:
     st.subheader("Proyeksi PCA")
     st.caption(
-        "Sumbu PCA dihitung dari profil referensi sintetis. Penanda overlay menunjukkan akun "
+        f"Sumbu PCA dihitung dari profil referensi {baseline}. Penanda overlay menunjukkan akun "
         "hasil simulasi dan audit CSV yang memiliki prediksi, serta sampel sintetis jika dipilih."
     )
     col_dim, col_color = st.columns(2)
@@ -153,10 +159,10 @@ with tab_pca:
         st.plotly_chart(fig)
 
 with tab_segments:
-    st.subheader("Perbandingan Segmen Referensi Sintetis")
-    st.caption("Distribusi dan median dihitung dari profil sintetis dalam segmen dan level risiko yang dipilih.")
+    st.subheader(f"Perbandingan Segmen Referensi {baseline}")
+    st.caption(f"Distribusi dan median dihitung dari profil {baseline} dalam segmen dan level risiko yang dipilih.")
     if filtered_reference.empty:
-        st.info("Tidak ada profil sintetis yang sesuai dengan filter.")
+        st.info(f"Tidak ada profil {baseline} yang sesuai dengan filter.")
     else:
         metric = st.selectbox("Metrik perilaku", ["win_rate", "avg_cashout", "avg_bet", "total_bets"])
         st.plotly_chart(plot_segment_comparison(filtered_reference, metric=metric))
@@ -164,7 +170,7 @@ with tab_segments:
 
 with tab_radar:
     st.subheader("Radar Pembanding Profil")
-    st.caption("Median segmen dan median populasi dihitung dari seluruh profil referensi sintetis.")
+    st.caption(f"Median segmen dan median populasi dihitung dari seluruh profil referensi {baseline}.")
     col_input, col_chart = st.columns([1, 2])
     with col_input:
         values = {
@@ -175,4 +181,5 @@ with tab_radar:
         }
         segment = st.selectbox("Segmen pembanding", segments)
     with col_chart:
-        st.plotly_chart(synthetic_radar(values, reference, segment))
+        radar = plot_radar_comparison if training_path else synthetic_radar
+        st.plotly_chart(radar(values, reference, segment))

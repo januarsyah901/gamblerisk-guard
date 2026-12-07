@@ -124,7 +124,7 @@ def test_labels_match_training_notebook():
     path = os.environ.get("GAMBLERISK_UTS_REFERENCE")
     if not path:
         pytest.skip("Awaiting genuine labeled UTS profiles and evaluated notebook artifacts")
-    reference = pd.read_csv(path)
+    reference = pd.read_csv(path, dtype=str, keep_default_na=False)
     accounts, invalid = prepare(reference[AGGREGATED_REQUIRED_COLS])
     assert invalid.empty and len(accounts) == accounts.account_id.nunique() == 1111
     assert inference.predict(accounts).segment.tolist() == reference.segment.tolist()

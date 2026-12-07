@@ -62,6 +62,28 @@ def load_synthetic_reference():
     return reference
 
 
+def load_training_profiles(path):
+    from src.inference import SEGMENT_RISK
+    from src.preprocessing import AGGREGATED_REQUIRED_COLS, MIN_BETS, prepare
+
+    source = pd.read_csv(path, dtype=str, keep_default_na=False)
+    if not {*AGGREGATED_REQUIRED_COLS, "segment"}.issubset(source):
+        raise ValueError("Profil UTS memerlukan ID akun, empat fitur dan label segment.")
+    accounts, invalid = prepare(source[AGGREGATED_REQUIRED_COLS])
+    if (not invalid.empty or len(accounts) != 1111 or accounts.account_id.nunique() != 1111
+            or accounts.total_bets.lt(MIN_BETS).any()):
+        raise ValueError("Diperlukan 1.111 profil akun UTS unik yang valid dengan minimal 10 taruhan.")
+    accounts["segment"] = source["segment"]
+    accounts["risk_level"] = accounts["segment"].map(SEGMENT_RISK)
+    if accounts["risk_level"].isna().any():
+        raise ValueError("Label segmen UTS tidak dikenal.")
+    if "risk_level" in source:
+        if not source["risk_level"].isin([*SEGMENT_RISK.values(), "Review manual"]).all():
+            raise ValueError("Label risiko UTS tidak dikenal.")
+        accounts["risk_level"] = source["risk_level"]
+    return accounts
+
+
 def synthetic_radar(values, reference, segment):
     from src.visualization import plot_radar_comparison
 

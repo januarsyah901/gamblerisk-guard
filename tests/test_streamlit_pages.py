@@ -277,3 +277,26 @@ def test_pages_use_exported_training_medians(model, monkeypatch):
     assert not dashboard.exception
     training_tab = next(tab for tab in dashboard.tabs if tab.label == "Median data latih")
     assert len(training_tab.get("plotly_chart")) == 1
+
+
+def test_dashboard_uses_configured_labeled_profile_source(tmp_path, monkeypatch):
+    path = tmp_path / "training.csv"
+    reference = pd.DataFrame({
+        "account_id": [f"UTS-{i:04}" for i in range(1111)],
+        "total_bets": range(10, 1121),
+        "avg_bet": [i % 11 for i in range(1111)],
+        "avg_cashout": 1,
+        "win_rate": 0.5,
+        "segment": "Target Menengah",
+    })
+    reference.to_csv(path, index=False)
+    monkeypatch.setenv("GAMBLERISK_UTS_REFERENCE", str(path))
+    dashboard = AppTest.from_file(str(DASHBOARD)).run()
+    assert not dashboard.exception
+    tab = next(tab for tab in dashboard.tabs if tab.label == "PCA data latih UTS")
+    assert "UTS-0000" in tab.get("plotly_chart")[0].proto.spec
+
+    path.unlink()
+    dashboard.run()
+    assert not dashboard.exception
+    assert any("Profil referensi data latih UTS belum tersedia" in item.value for item in dashboard.info)
