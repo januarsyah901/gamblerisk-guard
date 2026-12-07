@@ -1,13 +1,37 @@
+import csv
+from io import StringIO
+
 import pandas as pd
 import streamlit as st
 
 from pages.shared.scoring import (
     DISCLAIMER,
+    INSUFFICIENT,
     load_reference_stats,
     prepare_accounts,
     score_accounts,
     warn_outside_training_range,
 )
+from src.preprocessing import MIN_BETS
+
+
+def read_csv(file):
+    text = file.getvalue().decode("utf-8-sig")
+    reader = csv.reader(StringIO(text, newline=""), strict=True)
+    header = next((row for row in reader if row), [])
+    if len(header) != len(set(header)):
+        raise ValueError("Nama kolom CSV harus unik.")
+
+    rows = []
+    for row in reader:
+        if not row:
+            continue
+        if len(row) != len(header):
+            raise ValueError(f"Jumlah kolom di baris {reader.line_num} tidak cocok dengan header CSV.")
+        rows.append(row)
+    if not rows:
+        raise ValueError("CSV tidak berisi baris data.")
+    return pd.DataFrame(rows, columns=header)
 
 st.title("Batch CSV Auditor")
 st.caption("Data hanya diproses di memori sesi.")
@@ -24,13 +48,8 @@ if file is None:
 
 st.session_state.pop("scored_batch", None)
 try:
-    uploaded = pd.read_csv(file, dtype={"account_id": "string"})
-    if uploaded.empty:
-        raise ValueError("CSV tidak berisi baris data.")
-    if not isinstance(uploaded.index, pd.RangeIndex):
-        raise ValueError("Jumlah kolom pada baris data tidak cocok dengan header CSV.")
-    accounts, invalid = prepare_accounts(uploaded)
-except (ValueError, FileNotFoundError) as exc:
+    accounts, invalid = prepare_accounts(read_csv(file))
+except (csv.Error, ValueError, FileNotFoundError) as exc:
     st.error(f"File tidak bisa diproses. {exc}")
     st.stop()
 
@@ -53,6 +72,9 @@ try:
     result = score_accounts(accounts)
 except (ValueError, FileNotFoundError) as exc:
     st.error(f"Prediksi belum dapat dijalankan. {exc}")
+    insufficient = accounts.loc[accounts["total_bets"].lt(MIN_BETS)]
+    if not insufficient.empty:
+        st.dataframe(insufficient.assign(risk_level=INSUFFICIENT), hide_index=True)
     st.stop()
 
 st.session_state["scored_batch"] = result

@@ -1,3 +1,6 @@
+import math
+
+import numpy as np
 import pandas as pd
 import streamlit as st
 
@@ -52,14 +55,17 @@ with tab_results:
         if predicted.empty:
             st.info("Belum ada akun dengan prediksi risiko.")
         else:
-            predicted["turnover"] = predicted["total_bets"] * predicted["avg_bet"]
+            with np.errstate(over="ignore"):
+                predicted["turnover"] = predicted["total_bets"].astype(float) * predicted["avg_bet"].astype(float)
+                total_turnover = predicted["turnover"].sum()
+            turnover_available = math.isfinite(total_turnover)
             count = len(predicted)
-            total_turnover = predicted["turnover"].sum()
             high_risk_count = predicted["risk_level"].eq("Tinggi").sum()
 
             col_count, col_turnover, col_high_risk = st.columns(3)
             col_count.metric("Akun diprediksi", f"{count:,}")
-            col_turnover.metric("Estimasi perputaran dana", f"{total_turnover:,.2f} bits")
+            turnover_text = f"{total_turnover:,.2f} bits" if turnover_available else "Tidak tersedia"
+            col_turnover.metric("Estimasi perputaran dana", turnover_text)
             col_high_risk.metric("Risiko tinggi", f"{high_risk_count / count:.1%} ({high_risk_count} akun)")
 
             col_risk, col_volume = st.columns(2)
@@ -67,20 +73,20 @@ with tab_results:
                 chart_type = st.radio("Format distribusi akun", ["Donut", "Batang"], horizontal=True)
                 st.plotly_chart(plot_risk_distribution(predicted, as_donut=chart_type == "Donut"))
             with col_volume:
-                st.plotly_chart(plot_turnover_by_risk(predicted))
+                if turnover_available:
+                    st.plotly_chart(plot_turnover_by_risk(predicted))
+                else:
+                    st.info("Estimasi perputaran dana melebihi batas perhitungan.")
 
-            summary = predicted.groupby("risk_level", observed=True).agg(
-                akun=("risk_level", "size"),
-                volume=("turnover", "sum"),
-            )
-            summary["% Akun"] = (100 * summary["akun"] / count).round(1)
-            summary["% Volume"] = (100 * summary["volume"] / total_turnover).round(1) if total_turnover else 0.0
+            grouped = predicted.groupby("risk_level", observed=True)
+            summary = grouped.size().rename("Jumlah Akun").to_frame()
+            summary["% Akun"] = (summary["Jumlah Akun"] / count * 100).round(1)
+            if turnover_available:
+                volume = grouped["turnover"].sum()
+                summary["Estimasi Perputaran (bits)"] = volume
+                summary["% Volume"] = (volume / total_turnover * 100).round(1) if total_turnover else 0.0
             st.dataframe(
-                summary.reset_index().rename(columns={
-                    "risk_level": "Level Risiko",
-                    "akun": "Jumlah Akun",
-                    "volume": "Estimasi Perputaran (bits)",
-                }),
+                summary.rename_axis("Level Risiko").reset_index(),
                 hide_index=True,
             )
 

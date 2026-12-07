@@ -12,6 +12,7 @@ PAGES = Path(__file__).resolve().parents[1] / "pages"
 SIMULATOR = PAGES / "1_Single_Profile_Simulator.py"
 BATCH = PAGES / "2_Batch_CSV_Auditor.py"
 DASHBOARD = PAGES / "3_Analytics_Dashboard.py"
+FEATURES = ["total_bets", "avg_bet", "win_rate", "avg_cashout"]
 
 
 @pytest.fixture
@@ -21,7 +22,7 @@ def model(monkeypatch):
         return accounts.assign(
             segment="Target Menengah",
             risk_level=insufficient.map({True: "Data belum cukup", False: "Review manual"}),
-            confidence=0.55,
+            confidence=0.599,
             is_borderline=~insufficient,
             is_anomaly=~insufficient,
             recommendation="Tinjau akun.",
@@ -47,7 +48,7 @@ def test_simulator_warns_and_keeps_production_score_for_overlay(model):
     assert not simulator.exception
     assert any("ekstrapolasi" in warning.value for warning in simulator.warning)
     assert simulator.session_state["scored_account"]["risk_level"] == "Review manual"
-    assert simulator.metric[0].value == "55%"
+    assert simulator.metric[0].value == "59.90%"
     assert simulator.get("plotly_chart")
 
 
@@ -68,11 +69,17 @@ def test_simulator_clears_stale_result_if_model_is_unavailable(model, monkeypatc
 
 
 def test_batch_keeps_invalid_rows_separate_and_dashboard_summarizes_only_scores(model, monkeypatch):
-    csv = b"account_id,total_bets,avg_bet,win_rate,avg_cashout,total_profit\n007,20,50,.4,2,12\n002,3,45,.5,2,0\nbad,20,40,1.1,2,0"
+    csv = (
+        b"account_id,total_bets,avg_bet,win_rate,avg_cashout,total_profit,reference\n"
+        b"NA,20,50,.4,2,12,007\n002,3,45,.5,2,0,090\nbad,20,40,1.1,2,0,000"
+    )
 
     def prepare(uploaded):
         invalid = uploaded["account_id"].eq("bad")
-        return uploaded.loc[~invalid], uploaded.loc[invalid].assign(alasan="win_rate di luar batas")
+        valid = uploaded.loc[~invalid].copy()
+        numeric = [*FEATURES, "total_profit"]
+        valid[numeric] = valid[numeric].apply(pd.to_numeric)
+        return valid, uploaded.loc[invalid].assign(alasan="win_rate di luar batas")
 
     monkeypatch.setattr(st, "file_uploader", lambda *args, **kwargs: BytesIO(csv))
     monkeypatch.setattr(preprocessing, "prepare", prepare, raising=False)
@@ -82,7 +89,8 @@ def test_batch_keeps_invalid_rows_separate_and_dashboard_summarizes_only_scores(
     assert batch.dataframe[0].value["alasan"].tolist() == ["win_rate di luar batas"]
     assert batch.get("download_button")
     scored = batch.session_state["scored_batch"]
-    assert scored["account_id"].tolist() == ["007", "002"]
+    assert scored["account_id"].tolist() == ["NA", "002"]
+    assert scored["reference"].tolist() == ["007", "090"]
     assert scored["total_profit"].tolist() == [12, 0]
     assert scored["risk_level"].tolist() == ["Review manual", "Data belum cukup"]
 
@@ -101,7 +109,7 @@ def test_batch_keeps_invalid_rows_separate_and_dashboard_summarizes_only_scores(
     assert dashboard.metric[0].value == "2"
     assert dashboard.metric[1].value == "1,250.00 bits"
     pca = next(chart for chart in dashboard.get("plotly_chart") if "Akun Overlay" in chart.proto.spec)
-    assert all(account in pca.proto.spec for account in ("007", "Simulasi"))
+    assert all(account in pca.proto.spec for account in ("ID: NA", "ID: Simulasi"))
     assert "ID: 002" not in pca.proto.spec
 
     dashboard.selectbox[0].select("Audit CSV").run()
@@ -109,11 +117,145 @@ def test_batch_keeps_invalid_rows_separate_and_dashboard_summarizes_only_scores(
     assert dashboard.metric[1].value == "1,000.00 bits"
 
 
-@pytest.mark.parametrize("csv", [b"", b"account_id,total_bets\n", b'account_id,total_bets\n"abc'])
+@pytest.mark.parametrize("csv", [
+    b"",
+    b"account_id,total_bets\n",
+    b'account_id,total_bets\n"abc',
+    b"account_id,bet,cashed_out\na,1",
+    b"account_id,bet,bet,cashed_out\na,1,5000,",
+])
 def test_batch_rejects_empty_or_malformed_csv(csv, monkeypatch):
     monkeypatch.setattr(st, "file_uploader", lambda *args, **kwargs: BytesIO(csv))
+
+    def unexpected_prepare(_):
+        pytest.fail("Malformed CSV reached preprocessing")
+
+    monkeypatch.setattr(preprocessing, "prepare", unexpected_prepare, raising=False)
     batch = AppTest.from_file(str(BATCH)).run()
 
     assert not batch.exception
     assert "File tidak bisa diproses" in batch.error[0].value
     assert "scored_batch" not in batch.session_state
+
+
+def test_raw_csv_distinguishes_empty_cashout_from_literal_nan(monkeypatch):
+    csv = b"\xef\xbb\xbfaccount_id,bet,cashed_out\r\nNA,1,\r\nNA,2,NaN"
+
+    def prepare(uploaded):
+        assert uploaded.to_dict("records") == [
+            {"account_id": "NA", "bet": "1", "cashed_out": ""},
+            {"account_id": "NA", "bet": "2", "cashed_out": "NaN"},
+        ]
+        return pd.DataFrame(), uploaded.iloc[[1]].assign(alasan="cashed_out harus berupa angka hingga")
+
+    monkeypatch.setattr(st, "file_uploader", lambda *args, **kwargs: BytesIO(csv))
+    monkeypatch.setattr(preprocessing, "prepare", prepare, raising=False)
+    batch = AppTest.from_file(str(BATCH)).run()
+
+    assert not batch.exception
+    assert batch.dataframe[0].value["cashed_out"].tolist() == ["NaN"]
+
+
+def test_missing_artifacts_still_displays_insufficient_accounts(model, monkeypatch):
+    csv = (
+        b"account_id,total_bets,avg_bet,win_rate,avg_cashout\n"
+        b"eligible,20,50,.4,2\ninsufficient,3,45,.5,2"
+    )
+
+    def prepare(uploaded):
+        uploaded[FEATURES] = uploaded[FEATURES].apply(pd.to_numeric)
+        return uploaded, pd.DataFrame()
+
+    def missing_artifact(_):
+        raise FileNotFoundError("scaler.pkl belum tersedia")
+
+    monkeypatch.setattr(st, "file_uploader", lambda *args, **kwargs: BytesIO(csv))
+    monkeypatch.setattr(preprocessing, "prepare", prepare, raising=False)
+    monkeypatch.setattr(inference, "predict", missing_artifact)
+    batch = AppTest.from_file(str(BATCH)).run()
+
+    assert not batch.exception
+    assert "scaler.pkl" in batch.error[0].value
+    assert batch.dataframe[0].value[["account_id", "risk_level"]].values.tolist() == [
+        ["insufficient", "Data belum cukup"]
+    ]
+    assert "scored_batch" not in batch.session_state
+    assert not batch.get("download_button")
+
+
+def test_simulator_restores_submitted_inputs_after_navigation(model):
+    app = AppTest.from_file(str(PAGES.parent / "app.py")).run()
+    app.switch_page("pages/1_Single_Profile_Simulator.py").run()
+    app.number_input(key="profile_total_bets").set_value(101)
+    app.number_input(key="profile_avg_bet").set_value(52)
+    app.button[0].click().run()
+
+    app.switch_page("pages/3_Analytics_Dashboard.py").run()
+    app.switch_page("pages/1_Single_Profile_Simulator.py").run()
+
+    assert not app.exception
+    assert app.number_input(key="profile_total_bets").value == 101
+    assert app.number_input(key="profile_avg_bet").value == 52
+    assert app.metric[0].value == "59.90%"
+
+
+def test_simulator_rejects_fractional_bet_count(model, monkeypatch):
+    def unexpected_predict(_):
+        pytest.fail("Fractional bet count reached inference")
+
+    monkeypatch.setattr(inference, "predict", unexpected_predict)
+    simulator = AppTest.from_file(str(SIMULATOR)).run()
+    simulator.number_input(key="profile_total_bets").set_value(20.5)
+    simulator.button[0].click().run()
+
+    assert not simulator.exception
+    assert "bilangan bulat" in simulator.error[0].value
+    assert "scored_account" not in simulator.session_state
+
+
+def test_simulator_displays_near_cutoff_confidence_below_cutoff(model, monkeypatch):
+    monkeypatch.setattr(inference, "predict", lambda accounts: model(accounts).assign(confidence=0.59999))
+    simulator = AppTest.from_file(str(SIMULATOR)).run()
+    simulator.button[0].click().run()
+
+    assert not simulator.exception
+    assert simulator.metric[0].value == "59.99%"
+
+
+def test_dashboard_turnover_does_not_overflow_int64(model):
+    dashboard = AppTest.from_file(str(DASHBOARD))
+    dashboard.session_state["scored_batch"] = model(pd.DataFrame([{
+        "account_id": "large",
+        "total_bets": 4_000_000_000,
+        "avg_bet": 4_000_000_000,
+        "win_rate": 0.5,
+        "avg_cashout": 2,
+    }]))
+    dashboard.run()
+
+    assert not dashboard.exception
+    assert dashboard.metric[1].value == "16,000,000,000,000,000,000.00 bits"
+    assert dashboard.dataframe[0].value["Estimasi Perputaran (bits)"].tolist() == [16e18]
+
+
+@pytest.mark.parametrize(("stake", "turnover_available"), [(5e306, True), (9e306, False), (1e308, False)])
+def test_dashboard_turnover_handles_float_range_limits(model, stake, turnover_available):
+    dashboard = AppTest.from_file(str(DASHBOARD))
+    dashboard.session_state["scored_batch"] = model(pd.DataFrame({
+        "account_id": ["a", "b"],
+        "total_bets": [10, 10],
+        "avg_bet": [stake, stake],
+        "win_rate": [0.5, 0.5],
+        "avg_cashout": [2, 2],
+    }))
+    dashboard.run()
+
+    assert not dashboard.exception
+    assert dashboard.metric[0].value == "2"
+    summary = dashboard.dataframe[0].value
+    if turnover_available:
+        assert summary["% Volume"].tolist() == [100.0]
+    else:
+        assert dashboard.metric[1].value == "Tidak tersedia"
+        assert "% Volume" not in summary
+        assert "Estimasi Perputaran (bits)" not in summary
