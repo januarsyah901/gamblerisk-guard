@@ -121,7 +121,7 @@ def test_batch_keeps_invalid_rows_separate_and_dashboard_summarizes_only_scores(
     b"",
     b"account_id,total_bets\n",
     b'account_id,total_bets\n"abc',
-    b"account_id,bet,cashed_out\na,1",
+    b'account_id,bet,cashed_out\na,1,\n"unclosed',
     b"account_id,bet,bet,cashed_out\na,1,5000,",
 ])
 def test_batch_rejects_empty_or_malformed_csv(csv, monkeypatch):
@@ -135,6 +135,66 @@ def test_batch_rejects_empty_or_malformed_csv(csv, monkeypatch):
 
     assert not batch.exception
     assert "File tidak bisa diproses" in batch.error[0].value
+    assert "scored_batch" not in batch.session_state
+
+
+def test_batch_reports_wrong_width_rows_and_scores_surrounding_valid_bets(model, monkeypatch):
+    csv = (
+        b"account_id,bet,cashed_out\r\n"
+        b"NA,1,\r\n"
+        b"NA,9000\r\n"
+        b'NA,5000,,"extra\r\nfield"\r\n'
+        b"NA,3,1.5\r\n"
+    )
+
+    def prepare(uploaded):
+        assert uploaded.to_dict("records") == [
+            {"account_id": "NA", "bet": "1", "cashed_out": ""},
+            {"account_id": "NA", "bet": "3", "cashed_out": "1.5"},
+        ]
+        accounts = pd.DataFrame([{
+            "account_id": "NA",
+            "total_bets": 2,
+            "avg_bet": 2,
+            "win_rate": 0.5,
+            "avg_cashout": 1.5,
+        }])
+        return accounts, pd.DataFrame()
+
+    monkeypatch.setattr(st, "file_uploader", lambda *args, **kwargs: BytesIO(csv))
+    monkeypatch.setattr(preprocessing, "prepare", prepare, raising=False)
+    batch = AppTest.from_file(str(BATCH)).run()
+
+    assert not batch.exception
+    assert not batch.error
+    assert batch.dataframe[0].value.to_dict("records") == [
+        {"Baris": 3, "Rekaman CSV": "NA,9000", "alasan": "Jumlah kolom 2, seharusnya 3."},
+        {
+            "Baris": 4,
+            "Rekaman CSV": 'NA,5000,,"extra\r\nfield"',
+            "alasan": "Jumlah kolom 4, seharusnya 3.",
+        },
+    ]
+    scored = batch.session_state["scored_batch"]
+    assert scored[["account_id", "total_bets", "risk_level"]].values.tolist() == [
+        ["NA", 2, "Data belum cukup"]
+    ]
+    assert batch.get("download_button")
+
+
+def test_batch_reports_wrong_width_when_no_valid_records_remain(monkeypatch):
+    csv = b"account_id,bet,cashed_out\na,1"
+    monkeypatch.setattr(st, "file_uploader", lambda *args, **kwargs: BytesIO(csv))
+
+    def unexpected_prepare(_):
+        pytest.fail("A truncated row reached preprocessing")
+
+    monkeypatch.setattr(preprocessing, "prepare", unexpected_prepare, raising=False)
+    batch = AppTest.from_file(str(BATCH)).run()
+
+    assert not batch.exception
+    assert batch.dataframe[0].value["Rekaman CSV"].tolist() == ["a,1"]
+    assert "Tidak ada baris valid" in batch.error[0].value
     assert "scored_batch" not in batch.session_state
 
 

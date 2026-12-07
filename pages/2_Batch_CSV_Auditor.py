@@ -17,21 +17,31 @@ from src.preprocessing import MIN_BETS
 
 def read_csv(file):
     text = file.getvalue().decode("utf-8-sig")
-    reader = csv.reader(StringIO(text, newline=""), strict=True)
+    source = StringIO(text, newline="")
+    reader = csv.reader(source, strict=True)
     header = next((row for row in reader if row), [])
     if len(header) != len(set(header)):
         raise ValueError("Nama kolom CSV harus unik.")
 
     rows = []
+    malformed = []
+    start_line, start_offset = reader.line_num + 1, source.tell()
     for row in reader:
-        if not row:
-            continue
-        if len(row) != len(header):
-            raise ValueError(f"Jumlah kolom di baris {reader.line_num} tidak cocok dengan header CSV.")
-        rows.append(row)
-    if not rows:
+        end_offset = source.tell()
+        if row:
+            if len(row) == len(header):
+                rows.append(row)
+            else:
+                malformed.append({
+                    "Baris": start_line,
+                    "Rekaman CSV": text[start_offset:end_offset].rstrip("\r\n"),
+                    "alasan": f"Jumlah kolom {len(row)}, seharusnya {len(header)}.",
+                })
+        start_line, start_offset = reader.line_num + 1, end_offset
+    if not rows and not malformed:
         raise ValueError("CSV tidak berisi baris data.")
-    return pd.DataFrame(rows, columns=header)
+    return pd.DataFrame(rows, columns=header), pd.DataFrame(malformed)
+
 
 st.title("Batch CSV Auditor")
 st.caption("Data hanya diproses di memori sesi.")
@@ -48,8 +58,22 @@ if file is None:
 
 st.session_state.pop("scored_batch", None)
 try:
-    accounts, invalid = prepare_accounts(read_csv(file))
-except (csv.Error, ValueError, FileNotFoundError) as exc:
+    uploaded, malformed = read_csv(file)
+except (csv.Error, ValueError) as exc:
+    st.error(f"File tidak bisa diproses. {exc}")
+    st.stop()
+
+if not malformed.empty:
+    st.warning(f"{len(malformed)} rekaman memiliki jumlah kolom yang salah.")
+    st.dataframe(malformed, hide_index=True)
+
+if uploaded.empty:
+    st.error("Tidak ada baris valid untuk diproses.")
+    st.stop()
+
+try:
+    accounts, invalid = prepare_accounts(uploaded)
+except (ValueError, FileNotFoundError) as exc:
     st.error(f"File tidak bisa diproses. {exc}")
     st.stop()
 
