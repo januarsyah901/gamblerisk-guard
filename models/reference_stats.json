@@ -1,0 +1,112 @@
+{
+  "n_profiles": 1111,
+  "min_bets": 10,
+  "sklearn_version": "1.7.2",
+  "feature_cols": [
+    "total_bets",
+    "avg_bet",
+    "win_rate",
+    "avg_cashout"
+  ],
+  "log_cols": [
+    "total_bets",
+    "avg_bet",
+    "avg_cashout"
+  ],
+  "metrics": {
+    "silhouette": 0.5637,
+    "davies_bouldin": 0.5994,
+    "min_seed_ari": 1.0
+  },
+  "feature_ranges": {
+    "total_bets": {
+      "min": 10.0,
+      "p1": 10.0,
+      "p50": 21.0,
+      "p99": 133.8,
+      "max": 162.0,
+      "mean": 32.5428,
+      "std": 27.4876
+    },
+    "avg_bet": {
+      "min": 11.65,
+      "p1": 17.197,
+      "p50": 68.94,
+      "p99": 3933.976,
+      "max": 5719.2,
+      "mean": 528.8831,
+      "std": 1011.7272
+    },
+    "win_rate": {
+      "min": 0.013,
+      "p1": 0.0527,
+      "p50": 0.63,
+      "p99": 0.8989,
+      "max": 0.942,
+      "mean": 0.5677,
+      "std": 0.2384
+    },
+    "avg_cashout": {
+      "min": 1.08,
+      "p1": 1.1,
+      "p50": 1.43,
+      "p99": 14.378,
+      "max": 27.25,
+      "mean": 2.4207,
+      "std": 2.8138
+    }
+  },
+  "population_median": {
+    "total_bets": 21.0,
+    "avg_bet": 68.94,
+    "win_rate": 0.63,
+    "avg_cashout": 1.43
+  },
+  "segment_medians": {
+    "Frekuensi Tinggi, Target Rendah": {
+      "cluster_id": 0,
+      "n": 242,
+      "risk_level": "Perlu Dipantau",
+      "total_bets": 70.0,
+      "avg_bet": 41.475,
+      "win_rate": 0.7,
+      "avg_cashout": 1.36
+    },
+    "Taruhan Nominal Tinggi": {
+      "cluster_id": 1,
+      "n": 226,
+      "risk_level": "Perlu Dipantau",
+      "total_bets": 19.5,
+      "avg_bet": 2263.775,
+      "win_rate": 0.606,
+      "avg_cashout": 1.46
+    },
+    "Target Rendah, Win Rate Tinggi": {
+      "cluster_id": 2,
+      "n": 293,
+      "risk_level": "Rendah",
+      "total_bets": 17.0,
+      "avg_bet": 43.24,
+      "win_rate": 0.806,
+      "avg_cashout": 1.19
+    },
+    "Target Menengah": {
+      "cluster_id": 3,
+      "n": 244,
+      "risk_level": "Tinggi",
+      "total_bets": 15.5,
+      "avg_bet": 84.265,
+      "win_rate": 0.3185,
+      "avg_cashout": 2.31
+    },
+    "Target Cashout Tinggi": {
+      "cluster_id": 4,
+      "n": 106,
+      "risk_level": "Tinggi",
+      "total_bets": 34.5,
+      "avg_bet": 112.635,
+      "win_rate": 0.1145,
+      "avg_cashout": 9.245
+    }
+  }
+}

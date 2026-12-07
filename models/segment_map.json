@@ -1,0 +1,72 @@
+{
+  "0": {
+    "cluster_id": 0,
+    "segment": "Frekuensi Tinggi, Target Rendah",
+    "risk_level": "Perlu Dipantau",
+    "risk_emoji": "🟡",
+    "basis": "Intensitas bermain tinggi (median 69 taruhan); risiko dari sisi frekuensi, bukan kerugian.",
+    "recommendation": "Disarankan pemantauan berkala terhadap frekuensi sesi bermain serta pertimbangkan pengingat durasi bermain (reality check).",
+    "centroid": {
+      "total_bets": 69.11,
+      "avg_bet": 41.2,
+      "win_rate": 0.6948,
+      "avg_cashout": 1.38
+    }
+  },
+  "1": {
+    "cluster_id": 1,
+    "segment": "Taruhan Nominal Tinggi",
+    "risk_level": "Perlu Dipantau",
+    "risk_emoji": "🟡",
+    "basis": "Menguasai ~88,6% perputaran dana; risiko dari sisi eksposur nominal, bukan kerugian.",
+    "recommendation": "Disarankan pemantauan eksposur nominal dan verifikasi batas transaksi secara berkala oleh tim kepatuhan.",
+    "centroid": {
+      "total_bets": 19.61,
+      "avg_bet": 2130.8,
+      "win_rate": 0.6032,
+      "avg_cashout": 1.49
+    }
+  },
+  "2": {
+    "cluster_id": 2,
+    "segment": "Target Rendah, Win Rate Tinggi",
+    "risk_level": "Rendah",
+    "risk_emoji": "🟢",
+    "basis": "ROI positif, win rate tertinggi, proporsi pemain rugi terendah (40%).",
+    "recommendation": "Tidak diperlukan tindakan khusus saat ini. Pertahankan pemantauan rutin sesuai kebijakan standar.",
+    "centroid": {
+      "total_bets": 16.82,
+      "avg_bet": 42.96,
+      "win_rate": 0.7954,
+      "avg_cashout": 1.21
+    }
+  },
+  "3": {
+    "cluster_id": 3,
+    "segment": "Target Menengah",
+    "risk_level": "Tinggi",
+    "risk_emoji": "🔴",
+    "basis": "ROI negatif (−24,6%) dengan 61% pemain mengalami kerugian.",
+    "recommendation": "Disarankan pengiriman pesan edukasi responsible gambling, penawaran opsi batas setor mandiri, dan peninjauan oleh analis.",
+    "centroid": {
+      "total_bets": 15.97,
+      "avg_bet": 85.58,
+      "win_rate": 0.3299,
+      "avg_cashout": 2.39
+    }
+  },
+  "4": {
+    "cluster_id": 4,
+    "segment": "Target Cashout Tinggi",
+    "risk_level": "Tinggi",
+    "risk_emoji": "🔴",
+    "basis": "ROI negatif (−23,3%), win rate sangat rendah (0,14), dan 61% pemain rugi.",
+    "recommendation": "Disarankan prioritas peninjauan analis, pesan responsible gambling proaktif, serta penawaran fitur batas setor atau jeda bermain (cooling-off).",
+    "centroid": {
+      "total_bets": 35.46,
+      "avg_bet": 113.27,
+      "win_rate": 0.1199,
+      "avg_cashout": 9.54
+    }
+  }
+}
