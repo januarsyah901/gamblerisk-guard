@@ -63,7 +63,7 @@ def load_synthetic_reference():
 
 
 def load_training_profiles(path):
-    from src.inference import SEGMENT_RISK
+    from src.inference import REVIEW, SEGMENT_RISK
     from src.preprocessing import AGGREGATED_REQUIRED_COLS, MIN_BETS, prepare
 
     source = pd.read_csv(path, dtype=str, keep_default_na=False)
@@ -78,9 +78,13 @@ def load_training_profiles(path):
     if accounts["risk_level"].isna().any():
         raise ValueError("Label segmen UTS tidak dikenal.")
     if "risk_level" in source:
-        if not source["risk_level"].isin([*SEGMENT_RISK.values(), "Review manual"]).all():
+        supplied_risks = source["risk_level"]
+        risks = supplied_risks.mask(supplied_risks.eq(""), accounts["risk_level"])
+        if not risks.isin([*SEGMENT_RISK.values(), REVIEW]).all():
             raise ValueError("Label risiko UTS tidak dikenal.")
-        accounts["risk_level"] = source["risk_level"]
+        if (risks.ne(accounts["risk_level"]) & risks.ne(REVIEW)).any():
+            raise ValueError("Label risiko UTS bertentangan dengan risiko segmen.")
+        accounts["risk_level"] = risks
     return accounts
 
 

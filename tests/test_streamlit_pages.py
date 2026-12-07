@@ -6,6 +6,7 @@ import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
+from pages.shared.scoring import load_training_profiles
 from src import inference, preprocessing
 
 PAGES = Path(__file__).resolve().parents[1] / "pages"
@@ -339,9 +340,9 @@ def test_pages_use_exported_training_medians(model, monkeypatch):
     assert len(training_tab.get("plotly_chart")) == 1
 
 
-def test_dashboard_uses_configured_labeled_profile_source(tmp_path, monkeypatch):
-    path = tmp_path / "training.csv"
-    reference = pd.DataFrame({
+@pytest.fixture
+def training_reference():
+    return pd.DataFrame({
         "account_id": [f"UTS-{i:04}" for i in range(1111)],
         "total_bets": range(10, 1121),
         "avg_bet": [i % 11 for i in range(1111)],
@@ -349,7 +350,42 @@ def test_dashboard_uses_configured_labeled_profile_source(tmp_path, monkeypatch)
         "win_rate": 0.5,
         "segment": "Target Menengah",
     })
-    reference.to_csv(path, index=False)
+
+
+@pytest.mark.parametrize("has_risk_column", [False, True])
+def test_training_profiles_derives_missing_risk_and_preserves_valid_labels(tmp_path, training_reference, has_risk_column):
+    path = tmp_path / "training.csv"
+    training_reference.loc[0, "segment"] = "Target Rendah, Win Rate Tinggi"
+    if has_risk_column:
+        training_reference["risk_level"] = "Tinggi"
+        training_reference.loc[:2, "risk_level"] = ["Rendah", "Review manual", ""]
+    training_reference.to_csv(path, index=False)
+
+    result = load_training_profiles(path)
+
+    assert len(result) == 1111
+    assert result["risk_level"].head(4).tolist() == [
+        "Rendah", "Review manual" if has_risk_column else "Tinggi", "Tinggi", "Tinggi"
+    ]
+
+
+@pytest.mark.parametrize(("risk", "message"), [
+    ("Rendah", "bertentangan dengan risiko segmen"),
+    ("Tidak dikenal", "Label risiko UTS tidak dikenal"),
+])
+def test_training_profiles_rejects_invalid_risk_labels(tmp_path, training_reference, risk, message):
+    path = tmp_path / "training.csv"
+    training_reference["risk_level"] = "Tinggi"
+    training_reference.loc[1109, "risk_level"] = risk
+    training_reference.to_csv(path, index=False)
+
+    with pytest.raises(ValueError, match=message):
+        load_training_profiles(path)
+
+
+def test_dashboard_uses_configured_labeled_profile_source(tmp_path, monkeypatch, training_reference):
+    path = tmp_path / "training.csv"
+    training_reference.to_csv(path, index=False)
     monkeypatch.setenv("GAMBLERISK_UTS_REFERENCE", str(path))
     dashboard = AppTest.from_file(str(DASHBOARD)).run()
     assert not dashboard.exception
