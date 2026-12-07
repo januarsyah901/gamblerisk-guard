@@ -1,66 +1,84 @@
 import pandas as pd
 import streamlit as st
 
-from src.mock_inference import predict  # TODO: ganti ke src.inference
+from pages.shared.scoring import (
+    DISCLAIMER,
+    FEATURES,
+    INSUFFICIENT,
+    load_reference_stats,
+    load_synthetic_reference,
+    score_accounts,
+    synthetic_radar,
+    warn_outside_training_range,
+)
 
-FEATURES = {
-    "total_bets": ("Total taruhan", 1.0),
-    "avg_bet": ("Rata-rata taruhan (bits)", 1.0),
-    "win_rate": ("Win rate (0-1)", 0.01),
-    "avg_cashout": ("Rata-rata cashout (x)", 0.01),
-}
-BADGE = {"Rendah": "🟢", "Perlu Dipantau": "🟡", "Tinggi": "🔴", "Review manual": "⚪"}
-
-
-@st.cache_data
-def load_reference():
-    # Sementara: statistik dihitung dari CSV sampai models/reference_stats.json ada
-    return pd.read_csv("data/reference_profiles.csv")
-
+BADGES = {"Rendah": "🟢", "Perlu Dipantau": "🟡", "Tinggi": "🔴", "Review manual": "⚪"}
 
 st.title("Single Profile Simulator")
-ref = load_reference()
-stats = ref[list(FEATURES)].quantile([0.01, 0.5, 0.99])
+st.caption(DISCLAIMER)
+
+try:
+    stats = load_reference_stats()
+except (ValueError, FileNotFoundError) as exc:
+    stats = None
+    st.warning(f"Statistik rentang data latih belum tersedia. Nilai awal formulir adalah 0. {exc}")
 
 with st.form("profile"):
     values = {}
-    for col, (label, step) in FEATURES.items():
-        values[col] = st.number_input(
+    for feature, (label, step) in FEATURES.items():
+        if stats is None:
+            default, help_text = 0.0, None
+        else:
+            default = float(stats["median"][feature])
+            low, high = stats["p1"][feature], stats["p99"][feature]
+            help_text = f"Rentang data latih P1–P99: {low:.2f}–{high:.2f}"
+
+        values[feature] = st.number_input(
             label,
             min_value=0.0,
-            max_value=1.0 if col == "win_rate" else None,
-            value=float(round(stats.loc[0.5, col], 2)),
+            max_value=1.0 if feature == "win_rate" else None,
+            value=default,
             step=step,
-            help=f"Rentang referensi: {stats.loc[0.01, col]:.2f} - {stats.loc[0.99, col]:.2f}",
+            format="%.4f",
+            help=help_text,
         )
     submitted = st.form_submit_button("Analisis")
 
 if submitted:
-    for col, (label, _) in FEATURES.items():
-        if not stats.loc[0.01, col] <= values[col] <= stats.loc[0.99, col]:
-            st.warning(f"{label} di luar rentang data latih, hasilnya ekstrapolasi.")
+    st.session_state.pop("scored_account", None)
+    account = pd.DataFrame([values])
+    if stats is not None:
+        warn_outside_training_range(account, stats)
 
-    result = predict(pd.DataFrame([values])).iloc[0]
+    try:
+        result = score_accounts(account).iloc[0]
+    except (ValueError, FileNotFoundError) as exc:
+        st.error(f"Prediksi belum dapat dijalankan. {exc}")
+        st.stop()
 
-    if result["risk_level"] == "Data belum cukup":
-        st.info("Data belum cukup: minimal 10 taruhan.")
-        st.session_state.pop("scored_account", None)
-    else:
-        level = "Review manual" if result["is_anomaly"] else result["risk_level"]
-        st.subheader(f"{BADGE.get(level, '')} {level}")
-        st.write(f"Segmen: **{result['segment']}**")
-        st.metric("Skor keyakinan", f"{result['confidence']:.0%}")
-        if result["is_borderline"]:
-            st.warning("Zona perbatasan antar segmen.")
-        if result["is_anomaly"]:
-            st.warning("Anomali: perlu review manual.")
-        st.write(result["recommendation"])
-        st.caption("Hasil ini indikasi untuk ditinjau analis, bukan diagnosis.")
-        st.session_state["scored_account"] = result.to_dict()  # dipakai Modul 3
+    if result["risk_level"] == INSUFFICIENT:
+        st.info("Data belum cukup. Diperlukan minimal 10 taruhan.")
+        st.stop()
 
-        try:
-            from src.visualization import plot_radar_comparison
+    st.session_state["scored_account"] = {**result.to_dict(), "account_id": "Simulasi"}
 
-            st.plotly_chart(plot_radar_comparison(values, ref, result["segment"]))
-        except Exception as e:
-            st.info(f"Radar chart belum tersedia ({type(e).__name__}).")
+if "scored_account" in st.session_state:
+    result = st.session_state["scored_account"]
+    if not submitted and stats is not None:
+        warn_outside_training_range(pd.DataFrame([result]), stats)
+    level = result["risk_level"]
+    st.subheader(f"{BADGES.get(level, '')} {level}")
+    st.write(f"Segmen: **{result['segment']}**")
+    st.metric("Skor keyakinan", f"{result['confidence']:.0%}")
+    if result["is_borderline"]:
+        st.warning("Zona perbatasan antar segmen.")
+    if result["is_anomaly"]:
+        st.warning("Anomali. Akun perlu ditinjau secara manual.")
+    st.write(result["recommendation"])
+
+    try:
+        reference = load_synthetic_reference()
+        st.caption("Pembanding radar menggunakan profil referensi sintetis.")
+        st.plotly_chart(synthetic_radar(result, reference, result["segment"]))
+    except (ValueError, FileNotFoundError) as exc:
+        st.info(f"Radar pembanding belum tersedia. {exc}")
