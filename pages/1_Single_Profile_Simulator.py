@@ -14,6 +14,7 @@ from pages.shared.scoring import (
     warn_outside_training_range,
 )
 from src.preprocessing import MIN_BETS
+from src.visualization import plot_radar_from_stats
 
 BADGES = {"Rendah": "🟢", "Perlu Dipantau": "🟡", "Tinggi": "🔴", "Review manual": "⚪"}
 
@@ -91,6 +92,14 @@ if "scored_account" in st.session_state:
     if result["is_anomaly"]:
         st.warning("Anomali. Akun perlu ditinjau secara manual.")
     st.write(result["recommendation"])
+
+    if stats is not None:
+        if result["segment"] in stats.get("segment_medians", {}):
+            st.caption("Pembanding radar menggunakan median segmen dan populasi data latih.")
+        else:
+            st.caption("Radar menggunakan median populasi data latih. Median segmen belum tersedia.")
+        st.plotly_chart(plot_radar_from_stats(result, stats, result["segment"]))
+        st.stop()
 
     try:
         reference = load_synthetic_reference()

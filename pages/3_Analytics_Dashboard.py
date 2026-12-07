@@ -7,6 +7,7 @@ import streamlit as st
 from pages.shared.scoring import (
     DATA_DIR,
     DISCLAIMER,
+    load_reference_stats,
     load_synthetic_reference,
     predicted_accounts,
     synthetic_radar,
@@ -33,8 +34,8 @@ if "scored_account" in st.session_state:
 session_results = pd.concat(sources.values(), ignore_index=True) if sources else pd.DataFrame()
 overlay = predicted_accounts(session_results) if sources else session_results
 
-tab_results, tab_pca, tab_segments, tab_radar = st.tabs(
-    ["Prediksi sesi", "PCA referensi sintetis", "Segmen sintetis", "Radar sintetis"]
+tab_results, tab_training, tab_pca, tab_segments, tab_radar = st.tabs(
+    ["Prediksi sesi", "Median data latih", "PCA referensi sintetis", "Segmen sintetis", "Radar sintetis"]
 )
 
 with tab_results:
@@ -89,6 +90,19 @@ with tab_results:
                 summary.rename_axis("Level Risiko").reset_index(),
                 hide_index=True,
             )
+
+with tab_training:
+    try:
+        training_stats = load_reference_stats()
+    except (ValueError, FileNotFoundError) as exc:
+        st.info(f"Statistik data latih belum tersedia. {exc}")
+    else:
+        medians = training_stats.get("segment_medians")
+        if medians:
+            profiles = pd.DataFrame.from_dict(medians, orient="index").rename_axis("segment").reset_index()
+            st.plotly_chart(plot_segment_medians_summary(profiles), key="training_medians")
+        else:
+            st.info("Median per segmen belum tersedia di reference_stats.json.")
 
 try:
     reference = load_synthetic_reference()

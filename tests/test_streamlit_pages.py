@@ -259,3 +259,21 @@ def test_dashboard_turnover_handles_float_range_limits(model, stake, turnover_av
         assert dashboard.metric[1].value == "Tidak tersedia"
         assert "% Volume" not in summary
         assert "Estimasi Perputaran (bits)" not in summary
+
+
+def test_pages_use_exported_training_medians(model, monkeypatch):
+    stats = inference.load_reference_stats()
+    stats["segment_medians"] = {name: dict(stats["median"]) for name in inference.SEGMENT_RISK}
+    stats["segment_medians"]["Target Menengah"]["avg_bet"] = 73.25
+    monkeypatch.setattr(inference, "load_reference_stats", lambda: stats)
+
+    simulator = AppTest.from_file(str(SIMULATOR)).run()
+    simulator.button[0].click().run()
+    assert not simulator.exception
+    assert any("median segmen dan populasi data latih" in item.value for item in simulator.caption)
+    assert len(simulator.get("plotly_chart")) == 1
+
+    dashboard = AppTest.from_file(str(DASHBOARD)).run()
+    assert not dashboard.exception
+    training_tab = next(tab for tab in dashboard.tabs if tab.label == "Median data latih")
+    assert len(training_tab.get("plotly_chart")) == 1
