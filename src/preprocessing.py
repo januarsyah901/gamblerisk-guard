@@ -1,11 +1,14 @@
 """Validate account profiles or aggregate raw bet logs into model features."""
 
+from decimal import Decimal, InvalidOperation
+
 import numpy as np
 import pandas as pd
 
 FEATURE_COLS = ["total_bets", "avg_bet", "win_rate", "avg_cashout"]
 LOG_COLS = ["total_bets", "avg_bet", "avg_cashout"]
 MIN_BETS = 10
+MAX_TOTAL_BETS = (1 << 64) - 1
 
 AGGREGATED_REQUIRED_COLS = ["account_id", *FEATURE_COLS]
 RAW_REQUIRED_COLS = ["account_id", "bet", "cashed_out"]
@@ -18,10 +21,39 @@ def _blank(values):
     return values.isna() | values.astype("string").str.strip().eq("").fillna(False)
 
 
+def _parse_count(value):
+    """Return an exact UInt64-compatible count, or None for a rejected cell."""
+    if isinstance(value, (bool, np.bool_)):
+        return None
+    if isinstance(value, (int, np.integer)):
+        integer = int(value)
+        return integer if 0 <= integer <= MAX_TOTAL_BETS else None
+    if isinstance(value, (float, np.floating)):
+        if not value.is_integer():
+            return None
+        integer = int(value)
+        return integer if 0 <= integer <= MAX_TOTAL_BETS else None
+    if isinstance(value, str):
+        if "_" in value:
+            return None
+        try:
+            value = Decimal(value)
+        except InvalidOperation:
+            return None
+    if not isinstance(value, Decimal) or not value.is_finite():
+        return None
+    if value.is_zero():
+        return 0
+    # Bound the value before converting to int, even for compact literals like 1e999999.
+    if not 0 <= value <= MAX_TOTAL_BETS or value != value.to_integral_value():
+        return None
+    return int(value)
+
+
 def prepare(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Return valid account profiles and original rejected rows with an ``alasan``.
 
-    A profile needs account_id, total_bets (whole count), avg_bet, win_rate and
+    A profile needs account_id, total_bets (whole count in the UInt64 range), avg_bet, win_rate and
     avg_cashout. Optional total_profit may be blank or a signed finite number.
     Extra columns and the index survive profile validation. Raw logs need
     account_id, bet and cashed_out. Each nonblank cash-out is a winning bet.
@@ -53,7 +85,13 @@ def prepare(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
         reasons.loc[mask] += message + "; "
 
     reject(_blank(df["account_id"]), "account_id wajib diisi")
-    columns = list(FEATURE_COLS) if aggregated else ["bet", "cashed_out"]
+    if aggregated:
+        # Construct from objects so missing values cannot promote exact integers to float.
+        counts = np.array([_parse_count(value) for value in df["total_bets"]], dtype=object)
+        clean["total_bets"] = pd.array(counts, dtype="UInt64")
+        reject(clean["total_bets"].isna(),
+               f"total_bets harus bilangan bulat antara 0 dan {MAX_TOTAL_BETS}")
+    columns = ["avg_bet", "win_rate", "avg_cashout"] if aggregated else ["bet", "cashed_out"]
     if aggregated and "total_profit" in df:
         columns.append("total_profit")
     for col in columns:
@@ -64,8 +102,6 @@ def prepare(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
         reject(~finite & required, f"{col} harus berupa angka hingga")
         if col != "total_profit":
             reject(finite & values.lt(0), f"{col} tidak boleh negatif")
-        if col == "total_bets":
-            reject(finite & values.mod(1).ne(0), "total_bets harus bilangan bulat")
         if col == "win_rate":
             reject(finite & values.gt(1), "win_rate harus antara 0 dan 1")
         clean[col] = values

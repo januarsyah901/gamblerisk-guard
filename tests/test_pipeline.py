@@ -152,3 +152,23 @@ def test_segment_medians_export(monkeypatch, tmp_path):
     path.write_text(json.dumps(stats))
     with pytest.raises(inference.ArtifactError, match="lima nama segmen"):
         inference.load_reference_stats()
+
+
+def test_counts_remain_exact_across_mixed_rows():
+    literals = [
+        "9.9999999999999999", "9007199254740993.0", " 9.00 ", "1.00e1",
+        "120e-1", "18446744073709551615", "18446744073709551616",
+        "1e999999999", "1e-999999999", float("inf"), True, 2**63,
+        "9.007199254740993e15", "-1", "sNaN", float(2**63),
+    ]
+    frame = pd.DataFrame({"account_id": range(len(literals)), "total_bets": literals,
+                          "avg_bet": 1, "win_rate": .5, "avg_cashout": 2})
+    accounts, invalid = prepare(frame)
+    assert accounts.total_bets.tolist() == [
+        9007199254740993, 9, 10, 12, 2**64 - 1, 2**63, 9007199254740993, 2**63,
+    ]
+    assert str(accounts.total_bets.dtype) == "UInt64"
+    assert invalid.index.tolist() == [0, 6, 7, 8, 9, 10, 13, 14]
+    assert invalid.alasan.str.contains("total_bets harus bilangan bulat").all()
+    short = accounts.loc[accounts.total_bets < 10]
+    assert inference.predict(short).risk_level.to_dict() == {2: "Data belum cukup"}
