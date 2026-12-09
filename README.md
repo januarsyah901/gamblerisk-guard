@@ -1,3 +1,11 @@
+<p align="center">
+  <img src="assets/banner.png" alt="GambleRisk Guard Banner" width="100%" />
+</p>
+
+<p align="center">
+  <img src="assets/logo.png" alt="GambleRisk Guard Logo" width="84" />
+</p>
+
 # GambleRisk Guard
 
 Behavioral risk profiling for online betting accounts. GambleRisk Guard segments accounts by how they bet (frequency, stake size, win rate, and cash-out target) and maps each segment to a risk level that an analyst can review.
