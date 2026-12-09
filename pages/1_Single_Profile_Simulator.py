@@ -28,7 +28,7 @@ PILL_STYLES = {
 st.set_page_config(page_title="Single Profile Simulator | GambleRisk Guard", page_icon="🎯", layout="wide")
 inject_theme()
 
-st.markdown('<div class="gr-eyebrow">Modul 01 · Simulasi Akun</div>', unsafe_allow_html=True)
+st.markdown('<div class="bento-eyebrow">Modul 01 · Simulasi Akun</div>', unsafe_allow_html=True)
 st.title("Single Profile Simulator")
 st.caption(DISCLAIMER)
 

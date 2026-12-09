@@ -27,7 +27,7 @@ from src.visualization import (
 
 st.set_page_config(page_title="Analytics Dashboard | GambleRisk Guard", page_icon="📊", layout="wide")
 inject_theme()
-st.markdown('<div class="gr-eyebrow">Modul 03 · Eksplorasi Segmen & PCA</div>', unsafe_allow_html=True)
+st.markdown('<div class="bento-eyebrow">Modul 03 · Risk Monitoring & PCA Space</div>', unsafe_allow_html=True)
 st.title("Analytics Dashboard")
 st.caption(DISCLAIMER)
 
@@ -98,7 +98,15 @@ with tab_results:
             st.dataframe(
                 summary.rename_axis("Level Risiko").reset_index(),
                 hide_index=True,
+                use_container_width=True,
             )
+            with st.expander("High-Priority Accounts Queue & Quick Export", expanded=False):
+                priority = predicted.loc[predicted["risk_level"].isin(["Tinggi", "Review manual"])].copy()
+                if priority.empty:
+                    st.info("Tidak ada akun berstatus Tinggi atau Review manual di sesi ini.")
+                else:
+                    show_cols = [c for c in ["account_id", "segment", "risk_level", "confidence", "total_bets", "avg_bet", "win_rate", "avg_cashout"] if c in priority.columns]
+                    st.dataframe(priority[show_cols], hide_index=True, use_container_width=True)
 
 with tab_training:
     try:

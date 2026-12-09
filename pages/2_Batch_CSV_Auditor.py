@@ -47,7 +47,7 @@ def read_csv(file):
 
 st.set_page_config(page_title="Batch CSV Auditor | GambleRisk Guard", page_icon="📋", layout="wide")
 inject_theme()
-st.markdown('<div class="gr-eyebrow">Modul 02 · Audit Massal</div>', unsafe_allow_html=True)
+st.markdown('<div class="bento-eyebrow">Modul 02 · Audit Massal</div>', unsafe_allow_html=True)
 st.title("Batch CSV Auditor")
 st.caption("Data hanya diproses di memori sesi.")
 st.caption(DISCLAIMER)
