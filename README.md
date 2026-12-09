@@ -10,7 +10,7 @@
 
 Behavioral risk profiling for online betting accounts. GambleRisk Guard segments accounts by how they bet (frequency, stake size, win rate, and cash-out target) and maps each segment to a risk level that an analyst can review.
 
-> **Status:** live on Streamlit Community Cloud ([GambleRisk Guard Demo](https://januarsyah901-gamblerisk-guard-app-ch1qgp.streamlit.app), `scikit-learn==1.9.1`, verified 100% parity on 1,111 UTS profiles).
+> **Status:** live on self-hosted Docker server ([GambleRisk Guard Demo](https://gamblerisk.hallojanu.me), `scikit-learn==1.9.1`, verified 100% parity on 1,111 UTS profiles).
 
 ## What it does
 
