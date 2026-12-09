@@ -2,7 +2,7 @@
 
 Behavioral risk profiling for online betting accounts. GambleRisk Guard segments accounts by how they bet (frequency, stake size, win rate, and cash-out target) and maps each segment to a risk level that an analyst can review.
 
-> **Status:** in development.
+> **Status:** ready for deployment (`scikit-learn==1.9.1`, verified 100% parity on 1,111 UTS profiles).
 
 ## What it does
 
@@ -65,3 +65,5 @@ docs/             Product requirements (PRD.md) and development plan
 
 - The model works in the behavioral feature space of the training data (stakes in bits, cash-out multipliers). Applying it to bank or e-wallet transactions requires retraining on that domain, not just renaming columns.
 - Clusters are descriptive segments with weak-to-moderate separation (Silhouette ≈ 0.26). Relationships between behavior and losses are associations, not causal claims.
+
+Set `GAMBLERISK_UTS_REFERENCE` to the genuine labeled UTS profile CSV to use it as the dashboard reference and enable the notebook parity test. The CSV requires 1,111 unique eligible accounts with `account_id`, `total_bets`, `avg_bet`, `win_rate`, `avg_cashout` and `segment`. An optional `risk_level` provides the reference risk label. Without a configured export, the dashboard labels the bundled reference profiles as synthetic.

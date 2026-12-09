@@ -1,7 +1,115 @@
+import csv
+from io import StringIO
+
+import pandas as pd
 import streamlit as st
 
-st.title("Batch CSV Auditor")
+from pages.shared.scoring import (
+    DISCLAIMER,
+    INSUFFICIENT,
+    load_reference_stats,
+    prepare_accounts,
+    score_accounts,
+    warn_outside_training_range,
+)
+from src.preprocessing import MIN_BETS
 
-# TODO (Role C): CSV upload (aggregated or raw bet log), schema validation via src/preprocessing.py,
-# results table with filters, invalid rows shown separately, CSV download.
-st.warning("Module under construction.")
+
+def read_csv(file):
+    text = file.getvalue().decode("utf-8-sig")
+    source = StringIO(text, newline="")
+    reader = csv.reader(source, strict=True)
+    header = next((row for row in reader if row), [])
+    if len(header) != len(set(header)):
+        raise ValueError("Nama kolom CSV harus unik.")
+
+    rows = []
+    malformed = []
+    start_line, start_offset = reader.line_num + 1, source.tell()
+    for row in reader:
+        end_offset = source.tell()
+        if row:
+            if len(row) == len(header):
+                rows.append(row)
+            else:
+                malformed.append({
+                    "Baris": start_line,
+                    "Rekaman CSV": text[start_offset:end_offset].rstrip("\r\n"),
+                    "alasan": f"Jumlah kolom {len(row)}, seharusnya {len(header)}.",
+                })
+        start_line, start_offset = reader.line_num + 1, end_offset
+    if not rows and not malformed:
+        raise ValueError("CSV tidak berisi baris data.")
+    return pd.DataFrame(rows, columns=header), pd.DataFrame(malformed)
+
+
+st.title("Batch CSV Auditor")
+st.caption("Data hanya diproses di memori sesi.")
+st.caption(DISCLAIMER)
+
+st.caption(
+    "Unggah CSV per akun dengan kolom account_id, total_bets, avg_bet, win_rate, avg_cashout, "
+    "atau log taruhan dengan kolom account_id, bet, cashed_out."
+)
+file = st.file_uploader("Upload CSV", type="csv")
+if file is None:
+    st.session_state.pop("scored_batch", None)
+    st.stop()
+
+st.session_state.pop("scored_batch", None)
+try:
+    uploaded, malformed = read_csv(file)
+except (csv.Error, ValueError) as exc:
+    st.error(f"File tidak bisa diproses. {exc}")
+    st.stop()
+
+if not malformed.empty:
+    st.warning(f"{len(malformed)} rekaman memiliki jumlah kolom yang salah.")
+    st.dataframe(malformed, hide_index=True)
+
+if uploaded.empty:
+    st.error("Tidak ada baris valid untuk diproses.")
+    st.stop()
+
+try:
+    accounts, invalid = prepare_accounts(uploaded)
+except (ValueError, FileNotFoundError) as exc:
+    st.error(f"File tidak bisa diproses. {exc}")
+    st.stop()
+
+if not invalid.empty:
+    st.warning(f"{len(invalid)} baris tidak valid.")
+    st.dataframe(invalid, hide_index=True)
+
+if accounts.empty:
+    st.error("Tidak ada baris valid untuk diproses.")
+    st.stop()
+
+try:
+    stats = load_reference_stats()
+except (ValueError, FileNotFoundError) as exc:
+    st.warning(f"Pemeriksaan rentang data latih belum tersedia. {exc}")
+else:
+    warn_outside_training_range(accounts, stats)
+
+try:
+    result = score_accounts(accounts)
+except (ValueError, FileNotFoundError) as exc:
+    st.error(f"Prediksi belum dapat dijalankan. {exc}")
+    insufficient = accounts.loc[accounts["total_bets"].lt(MIN_BETS)]
+    if not insufficient.empty:
+        st.dataframe(insufficient.assign(risk_level=INSUFFICIENT), hide_index=True)
+    st.stop()
+
+st.session_state["scored_batch"] = result
+
+levels = sorted(result["risk_level"].dropna().unique())
+chosen = st.multiselect("Filter level risiko", levels, default=levels)
+st.dataframe(result[result["risk_level"].isin(chosen)], hide_index=True)
+
+st.download_button(
+    "Unduh semua hasil (CSV)",
+    result.to_csv(index=False).encode("utf-8"),
+    file_name="gamblerisk_results.csv",
+    mime="text/csv",
+)

@@ -1,0 +1,139 @@
+{
+  "p1": {
+    "total_bets": 10.0,
+    "avg_bet": 1.4052,
+    "win_rate": 0.0027,
+    "avg_cashout": 1.0012
+  },
+  "median": {
+    "total_bets": 23.0,
+    "avg_bet": 123.5,
+    "win_rate": 0.5909,
+    "avg_cashout": 1.533
+  },
+  "p99": {
+    "total_bets": 190.5,
+    "avg_bet": 109364.0278,
+    "win_rate": 1.0,
+    "avg_cashout": 15.0
+  },
+  "segment_medians": {
+    "Target Rendah, Win Rate Tinggi": {
+      "total_bets": 17.0,
+      "avg_bet": 43.1818,
+      "win_rate": 0.8,
+      "avg_cashout": 1.1915
+    },
+    "Frekuensi Tinggi, Target Rendah": {
+      "total_bets": 69.0,
+      "avg_bet": 39.1584,
+      "win_rate": 0.675,
+      "avg_cashout": 1.3743
+    },
+    "Taruhan Nominal Tinggi": {
+      "total_bets": 20.0,
+      "avg_bet": 2225.25,
+      "win_rate": 0.5963,
+      "avg_cashout": 1.4884
+    },
+    "Target Menengah": {
+      "total_bets": 16.0,
+      "avg_bet": 83.7083,
+      "win_rate": 0.3288,
+      "avg_cashout": 2.3038
+    },
+    "Target Cashout Tinggi": {
+      "total_bets": 36.0,
+      "avg_bet": 106.4571,
+      "win_rate": 0.1429,
+      "avg_cashout": 9.0533
+    }
+  },
+  "metadata": {
+    "sklearn_version": "1.9.1",
+    "n_profiles": 1111,
+    "min_bets": 10,
+    "kmeans_silhouette": 0.2588,
+    "kmeans_dbi": 1.143,
+    "gmm_covariance_type": "full",
+    "gmm_benchmark": [
+      {
+        "covariance_type": "full",
+        "bic": 9915.71,
+        "aic": 9544.75,
+        "silhouette": 0.1482,
+        "ari_vs_kmeans": 0.302,
+        "borderline_pct": 10.71,
+        "median_confidence": 0.9159
+      },
+      {
+        "covariance_type": "tied",
+        "bic": 11162.3,
+        "aic": 10991.86,
+        "silhouette": 0.2395,
+        "ari_vs_kmeans": 0.5692,
+        "borderline_pct": 16.92,
+        "median_confidence": 0.8668
+      },
+      {
+        "covariance_type": "diag",
+        "bic": 9995.45,
+        "aic": 9774.87,
+        "silhouette": 0.1168,
+        "ari_vs_kmeans": 0.2504,
+        "borderline_pct": 9.09,
+        "median_confidence": 0.9244
+      },
+      {
+        "covariance_type": "spherical",
+        "bic": 11492.42,
+        "aic": 11347.04,
+        "silhouette": 0.257,
+        "ari_vs_kmeans": 0.8962,
+        "borderline_pct": 12.78,
+        "median_confidence": 0.9032
+      }
+    ],
+    "iforest_contamination": 0.05,
+    "iforest_benchmark": [
+      {
+        "contamination": 0.03,
+        "n_anomalies": 34,
+        "pct_anomalies": 3.06,
+        "by_segment": {
+          "Target Cashout Tinggi": 25,
+          "Taruhan Nominal Tinggi": 6,
+          "Frekuensi Tinggi, Target Rendah": 2,
+          "Target Menengah": 1
+        }
+      },
+      {
+        "contamination": 0.04,
+        "n_anomalies": 45,
+        "pct_anomalies": 4.05,
+        "by_segment": {
+          "Target Cashout Tinggi": 28,
+          "Taruhan Nominal Tinggi": 8,
+          "Frekuensi Tinggi, Target Rendah": 5,
+          "Target Menengah": 4
+        }
+      },
+      {
+        "contamination": 0.05,
+        "n_anomalies": 56,
+        "pct_anomalies": 5.04,
+        "by_segment": {
+          "Target Cashout Tinggi": 34,
+          "Taruhan Nominal Tinggi": 11,
+          "Target Menengah": 6,
+          "Frekuensi Tinggi, Target Rendah": 5
+        }
+      }
+    ],
+    "pca_explained_variance_ratio": [
+      0.4285,
+      0.2776,
+      0.2224
+    ]
+  }
+}
