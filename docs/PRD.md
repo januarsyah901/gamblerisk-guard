@@ -129,7 +129,7 @@ Segmen "Taruhan Nominal Tinggi" menguasai 88,6% perputaran dana, sehingga dipant
 |:---|:---|:---|
 | NFR-01 | Performa | Prediksi satu akun < 1 detik; CSV 10.000 baris < 10 detik |
 | NFR-02 | Reproduktibilitas | Versi `scikit-learn` di-pin sama persis dengan versi saat artefak diekspor |
-| NFR-03 | Ketersediaan | Ter-deploy di Streamlit Community Cloud dan dapat diakses publik |
+| NFR-03 | Ketersediaan | Ter-deploy di server Docker mandiri (`gamblerisk.hallojanu.me` via Caddy & Cloudflare Tunnel) dan dapat diakses publik |
 | NFR-04 | Privasi | Data yang diunggah hanya diproses di memori sesi; tidak disimpan |
 | NFR-05 | Transparansi | Disclaimer, skor keyakinan, dan peringatan ekstrapolasi selalu ditampilkan |
 | NFR-06 | Usability | Bisa dipakai tanpa membaca dokumentasi; setiap error memberi pesan yang jelas |

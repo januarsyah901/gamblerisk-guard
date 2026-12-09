@@ -143,7 +143,7 @@ Input (form / CSV)
 | Unit test preprocessing | log1p, pengisian `avg_cashout`, agregasi transaksi mentah | Hasil sama dengan notebook pada sampel uji |
 | Uji validasi input | CSV kolom hilang, nilai negatif, `win_rate` > 1, file kosong | Pesan error jelas, aplikasi tidak crash |
 | Uji skenario demo | `data/sample_test.csv` berisi akun contoh untuk setiap level risiko + anomali | Tiap level muncul minimal sekali |
-| Uji deployment | Aplikasi di Streamlit Community Cloud dibuka dari perangkat lain | Model ter-load, ketiga modul berjalan |
+| Uji deployment | Aplikasi di server produksi (`gamblerisk.hallojanu.me`) dibuka dari perangkat lain | Model ter-load, ketiga modul berjalan |
 | Uji performa | Prediksi satu akun dan CSV 10.000 baris | < 1 detik dan < 10 detik (PRD NFR-01) |
 
 **Kompatibilitas artefak:** catat `sklearn.__version__` dari Colab saat model disimpan, lalu pin versi yang sama persis di `requirements.txt`. Pickle scikit-learn bisa gagal atau berperilaku berbeda antar versi.
@@ -196,7 +196,7 @@ Peran dibagi berdasarkan lingkup kerja. Silakan tiap anggota memilih satu peran 
 |:---|:---|:---|:---|
 | **A. ML Engineer & Pipeline Integrator** | 1. Ekspor ulang artefak model + `segment_map.json` + `reference_stats.json` dari notebook UTS.<br>2. Membangun `src/inference.py` dan `src/preprocessing.py` (agregasi, validasi, scoring, level risiko, rekomendasi).<br>3. Menulis uji konsistensi model di `tests/`. | `src/inference.py`, `src/preprocessing.py`, `models/`, `tests/` | |
 | **B. Algorithm Benchmark Engineer** | 1. Melatih GMM (pemilihan kovarians via BIC, inisialisasi dari centroid K-Means).<br>2. Melatih Isolation Forest dan menentukan `contamination`.<br>3. Menyusun tabel perbandingan K-Means vs GMM (BIC/AIC, Silhouette, ARI) untuk laporan. | `notebooks/02_gmm_iforest.ipynb`, `models/gmm.pkl`, `models/isolation_forest.pkl` | |
-| **C. Frontend & Deployment Engineer** | 1. Membangun `app.py` dan halaman Modul 1 & 2 (form, badge, upload, tabel, unduh CSV, pesan error).<br>2. Menulis disclaimer & teks rekomendasi di UI.<br>3. Deploy ke Streamlit Community Cloud dan menulis README. | `app.py`, `pages/`, `README.md`, URL demo | |
+| **C. Frontend & Deployment Engineer** | 1. Membangun `app.py` dan halaman Modul 1 & 2 (form, badge, upload, tabel, unduh CSV, pesan error).<br>2. Menulis disclaimer & teks rekomendasi di UI.<br>3. Deploy via Docker + Caddy + Cloudflare Tunnel dan menulis README. | `app.py`, `pages/`, `README.md`, URL demo | |
 | **D. Visualization & Data Specialist** | 1. Membangun `src/visualization.py` (PCA 2D/3D + explained variance, radar, distribusi risiko, perbandingan segmen) dan halaman Modul 3.<br>2. Menyiapkan `data/sample_test.csv` (skenario setiap level risiko + anomali) dan `data/reference_profiles.csv`. | `src/visualization.py`, `pages/` Modul 3, `data/` | Shinosuke Swandjaya (@Shinosuke24) |
 
 **Tugas bersama (semua anggota):**
@@ -220,7 +220,7 @@ Peran dibagi berdasarkan lingkup kerja. Silakan tiap anggota memilih satu peran 
 
 | No | Komponen | Format | Keterangan |
 |:---|:---|:---|:---|
-| 1 | Aplikasi web live demo | URL publik | Streamlit Community Cloud; diuji dari perangkat lain sebelum presentasi |
+| 1 | Aplikasi web live demo | URL publik | Server Docker + Caddy + Cloudflare Tunnel (`gamblerisk.hallojanu.me`); diuji sebelum presentasi |
 | 2 | Kode sumber | Repositori Git `gamblerisk-guard` | Kode, model, tes, README instalasi |
 | 3 | Slide presentasi (10 menit) | PDF / Google Slides | Masalah, metode, demo langsung, batasan & pengembangan |
 | 4 | Laporan akhir | PDF | Pengembangan laporan UTS + bab arsitektur sistem, benchmark algoritma, UI/UX, pengujian, dan batasan domain |
