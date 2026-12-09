@@ -14,6 +14,7 @@ from pages.shared.scoring import (
     predicted_accounts,
     synthetic_radar,
 )
+from pages.shared.ui import inject_theme
 from src.visualization import (
     plot_pca_2d,
     plot_pca_3d,
@@ -25,6 +26,8 @@ from src.visualization import (
 )
 
 st.set_page_config(page_title="Analytics Dashboard | GambleRisk Guard", page_icon="📊", layout="wide")
+inject_theme()
+st.markdown('<div class="gr-eyebrow">Modul 03 · Eksplorasi Segmen & PCA</div>', unsafe_allow_html=True)
 st.title("Analytics Dashboard")
 st.caption(DISCLAIMER)
 

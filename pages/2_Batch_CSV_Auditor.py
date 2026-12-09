@@ -5,6 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from pages.shared.scoring import (
+    DATA_DIR,
     DISCLAIMER,
     INSUFFICIENT,
     load_reference_stats,
@@ -12,6 +13,7 @@ from pages.shared.scoring import (
     score_accounts,
     warn_outside_training_range,
 )
+from pages.shared.ui import inject_theme
 from src.preprocessing import MIN_BETS
 
 
@@ -43,6 +45,9 @@ def read_csv(file):
     return pd.DataFrame(rows, columns=header), pd.DataFrame(malformed)
 
 
+st.set_page_config(page_title="Batch CSV Auditor | GambleRisk Guard", page_icon="📋", layout="wide")
+inject_theme()
+st.markdown('<div class="gr-eyebrow">Modul 02 · Audit Massal</div>', unsafe_allow_html=True)
 st.title("Batch CSV Auditor")
 st.caption("Data hanya diproses di memori sesi.")
 st.caption(DISCLAIMER)
@@ -54,6 +59,15 @@ st.caption(
 file = st.file_uploader("Upload CSV", type="csv")
 if file is None:
     st.session_state.pop("scored_batch", None)
+    sample_path = DATA_DIR / "sample_test.csv"
+    if sample_path.exists():
+        with st.expander("Butuh contoh file CSV untuk uji cepat?", expanded=False):
+            st.download_button(
+                "Unduh sample_test.csv (15 skenario uji)",
+                sample_path.read_bytes(),
+                file_name="sample_test.csv",
+                mime="text/csv",
+            )
     st.stop()
 
 st.session_state.pop("scored_batch", None)
@@ -103,13 +117,19 @@ except (ValueError, FileNotFoundError) as exc:
 
 st.session_state["scored_batch"] = result
 
+c_tot, c_hi, c_rev = st.columns(3)
+c_tot.metric("Total Akun Valid", f"{len(result):,}")
+c_hi.metric("Risiko Tinggi", f"{int(result['risk_level'].eq('Tinggi').sum()):,}")
+c_rev.metric("Review Manual (Anomali)", f"{int(result['risk_level'].eq('Review manual').sum()):,}")
+
 levels = sorted(result["risk_level"].dropna().unique())
 chosen = st.multiselect("Filter level risiko", levels, default=levels)
-st.dataframe(result[result["risk_level"].isin(chosen)], hide_index=True)
+st.dataframe(result[result["risk_level"].isin(chosen)], hide_index=True, use_container_width=True)
 
 st.download_button(
     "Unduh semua hasil (CSV)",
     result.to_csv(index=False).encode("utf-8"),
     file_name="gamblerisk_results.csv",
     mime="text/csv",
+    type="primary",
 )
