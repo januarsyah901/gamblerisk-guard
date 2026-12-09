@@ -13,23 +13,22 @@ from pages.shared.scoring import (
     synthetic_radar,
     warn_outside_training_range,
 )
-from pages.shared.ui import inject_theme
+from pages.shared.ui import setup_shell
 from src.preprocessing import MIN_BETS
 from src.visualization import plot_radar_from_stats
 
 BADGES = {"Rendah": "🟢", "Perlu Dipantau": "🟡", "Tinggi": "🔴", "Review manual": "⚪"}
 PILL_STYLES = {
     "Rendah": ("#E8F5E9", "#1B5E20"),
-    "Perlu Dipantau": ("#FFF8E1", "#8D6E00"),
-    "Tinggi": ("#FDECEA", "#B71C1C"),
-    "Review manual": ("#ECEFF1", "#263238"),
+    "Perlu Dipantau": ("#FEF3C7", "#92400E"),
+    "Tinggi": ("#FEE2E2", "#991B1B"),
+    "Review manual": ("#E4E4E7", "#18181B"),
 }
 
-st.set_page_config(page_title="Single Profile Simulator | GambleRisk Guard", page_icon="🎯", layout="wide")
-inject_theme()
+st.set_page_config(page_title="Simulator | GambleRisk Guard", page_icon=":material/tune:", layout="wide")
+setup_shell("simulator")
 
-st.markdown('<div class="bento-eyebrow">Modul 01 · Simulasi Akun</div>', unsafe_allow_html=True)
-st.title("Single Profile Simulator")
+st.markdown('<div style="font-size:1.75rem;font-weight:800;letter-spacing:-0.02em;">Single Profile Simulator</div>', unsafe_allow_html=True)
 st.caption(DISCLAIMER)
 
 try:
@@ -38,12 +37,12 @@ except (ValueError, FileNotFoundError) as exc:
     stats = None
     st.warning(f"Statistik rentang data latih belum tersedia. {exc}")
 
-col_form, col_result = st.columns([1, 1.35], gap="large")
+col_form, col_result = st.columns([1, 1.35], gap="medium")
 
 saved_result = st.session_state.get("scored_account")
 with col_form:
     with st.form("profile"):
-        st.markdown("**Parameter Perilaku Akun**")
+        st.markdown("**Behavioral Input Metrics**")
         values = {}
         for feature, (label, step) in FEATURES.items():
             if stats is None:
@@ -94,40 +93,43 @@ if submitted:
 
 with col_result:
     if "scored_account" in st.session_state:
-        result = st.session_state["scored_account"]
-        if not submitted and stats is not None:
-            warn_outside_training_range(pd.DataFrame([result]), stats)
-        level = result["risk_level"]
-        bg_col, fg_col = PILL_STYLES.get(level, ("#EFECE6", "#1E2B44"))
-        st.markdown(
-            f'<span class="gr-risk-pill" style="background:{bg_col};color:{fg_col};">'
-            f'{BADGES.get(level, "")} {level}</span>',
-            unsafe_allow_html=True,
-        )
-        st.subheader(f"{BADGES.get(level, '')} {level}")
-        st.caption("Hasil untuk profil terakhir yang dianalisis.")
-        st.write(f"Segmen: **{result['segment']}**")
-        confidence = Decimal(str(result["confidence"])).quantize(Decimal("0.0001"), rounding=ROUND_DOWN)
-        st.metric("Skor keyakinan", f"{confidence:.2%}")
-        if result["is_borderline"]:
-            st.warning("Zona perbatasan antar segmen.")
-        if result["is_anomaly"]:
-            st.warning("Anomali. Akun perlu ditinjau secara manual.")
-        st.info(result["recommendation"])
+        with st.container(border=True):
+            result = st.session_state["scored_account"]
+            if not submitted and stats is not None:
+                warn_outside_training_range(pd.DataFrame([result]), stats)
+            level = result["risk_level"]
+            bg_col, fg_col = PILL_STYLES.get(level, ("#E4E4E7", "#18181B"))
+            st.markdown(
+                f'<span class="gr-risk-pill" style="background:{bg_col};color:{fg_col};">'
+                f'{BADGES.get(level, "")} {level}</span>',
+                unsafe_allow_html=True,
+            )
+            st.subheader(f"{BADGES.get(level, '')} {level}")
+            st.caption("Hasil untuk profil terakhir yang dianalisis.")
+            st.write(f"Segmen: **{result['segment']}**")
+            confidence = Decimal(str(result["confidence"])).quantize(Decimal("0.0001"), rounding=ROUND_DOWN)
+            st.metric("Skor keyakinan", f"{confidence:.2%}")
+            if result["is_borderline"]:
+                st.warning("Zona perbatasan antar segmen.")
+            if result["is_anomaly"]:
+                st.warning("Anomali. Akun perlu ditinjau secara manual.")
+            st.info(result["recommendation"])
 
-        if stats is not None:
-            if result["segment"] in stats.get("segment_medians", {}):
-                st.caption("Pembanding radar menggunakan median segmen dan populasi data latih.")
-            else:
-                st.caption("Radar menggunakan median populasi data latih. Median segmen belum tersedia.")
-            st.plotly_chart(plot_radar_from_stats(result, stats, result["segment"]), use_container_width=True)
-            st.stop()
+            if stats is not None:
+                if result["segment"] in stats.get("segment_medians", {}):
+                    st.caption("Pembanding radar menggunakan median segmen dan populasi data latih.")
+                else:
+                    st.caption("Radar menggunakan median populasi data latih. Median segmen belum tersedia.")
+                st.plotly_chart(plot_radar_from_stats(result, stats, result["segment"]), use_container_width=True)
+                st.stop()
 
-        try:
-            reference = load_synthetic_reference()
-            st.caption("Pembanding radar menggunakan profil referensi sintetis.")
-            st.plotly_chart(synthetic_radar(result, reference, result["segment"]), use_container_width=True)
-        except (ValueError, FileNotFoundError) as exc:
-            st.info(f"Radar pembanding belum tersedia. {exc}")
+            try:
+                reference = load_synthetic_reference()
+                st.caption("Pembanding radar menggunakan profil referensi sintetis.")
+                st.plotly_chart(synthetic_radar(result, reference, result["segment"]), use_container_width=True)
+            except (ValueError, FileNotFoundError) as exc:
+                st.info(f"Radar pembanding belum tersedia. {exc}")
     else:
-        st.info("Masukkan parameter perilaku di sebelah kiri lalu klik **Analisis** untuk melihat hasil profiling.")
+        with st.container(border=True):
+            st.markdown("**Ready to Profile**")
+            st.caption("Adjust the 4 behavioral parameters on the left and click **Analisis** to compute K-Means segment, GMM confidence, Isolation Forest anomaly flag, and radar comparison.")

@@ -13,7 +13,7 @@ from pages.shared.scoring import (
     score_accounts,
     warn_outside_training_range,
 )
-from pages.shared.ui import inject_theme
+from pages.shared.ui import setup_shell
 from src.preprocessing import MIN_BETS
 
 
@@ -45,30 +45,29 @@ def read_csv(file):
     return pd.DataFrame(rows, columns=header), pd.DataFrame(malformed)
 
 
-st.set_page_config(page_title="Batch CSV Auditor | GambleRisk Guard", page_icon="📋", layout="wide")
-inject_theme()
-st.markdown('<div class="bento-eyebrow">Modul 02 · Audit Massal</div>', unsafe_allow_html=True)
-st.title("Batch CSV Auditor")
-st.caption("Data hanya diproses di memori sesi.")
-st.caption(DISCLAIMER)
+st.set_page_config(page_title="Batch Audit | GambleRisk Guard", page_icon=":material/fact_check:", layout="wide")
+setup_shell("auditor")
 
-st.caption(
-    "Unggah CSV per akun dengan kolom account_id, total_bets, avg_bet, win_rate, avg_cashout, "
-    "atau log taruhan dengan kolom account_id, bet, cashed_out."
-)
-file = st.file_uploader("Upload CSV", type="csv")
-if file is None:
-    st.session_state.pop("scored_batch", None)
-    sample_path = DATA_DIR / "sample_test.csv"
-    if sample_path.exists():
-        with st.expander("Butuh contoh file CSV untuk uji cepat?", expanded=False):
+st.markdown('<div style="font-size:1.75rem;font-weight:800;letter-spacing:-0.02em;">Batch CSV Auditor</div>', unsafe_allow_html=True)
+st.caption(f"Data hanya diproses di memori sesi. {DISCLAIMER}")
+
+with st.container(border=True):
+    st.caption(
+        "Unggah CSV per akun (`account_id, total_bets, avg_bet, win_rate, avg_cashout`) "
+        "atau log taruhan (`account_id, bet, cashed_out`)."
+    )
+    file = st.file_uploader("Upload CSV", type="csv", label_visibility="collapsed")
+    if file is None:
+        st.session_state.pop("scored_batch", None)
+        sample_path = DATA_DIR / "sample_test.csv"
+        if sample_path.exists():
             st.download_button(
                 "Unduh sample_test.csv (15 skenario uji)",
                 sample_path.read_bytes(),
                 file_name="sample_test.csv",
                 mime="text/csv",
             )
-    st.stop()
+        st.stop()
 
 st.session_state.pop("scored_batch", None)
 try:
@@ -79,7 +78,7 @@ except (csv.Error, ValueError) as exc:
 
 if not malformed.empty:
     st.warning(f"{len(malformed)} rekaman memiliki jumlah kolom yang salah.")
-    st.dataframe(malformed, hide_index=True)
+    st.dataframe(malformed, hide_index=True, use_container_width=True)
 
 if uploaded.empty:
     st.error("Tidak ada baris valid untuk diproses.")
@@ -93,7 +92,7 @@ except (ValueError, FileNotFoundError) as exc:
 
 if not invalid.empty:
     st.warning(f"{len(invalid)} baris tidak valid.")
-    st.dataframe(invalid, hide_index=True)
+    st.dataframe(invalid, hide_index=True, use_container_width=True)
 
 if accounts.empty:
     st.error("Tidak ada baris valid untuk diproses.")
@@ -112,24 +111,25 @@ except (ValueError, FileNotFoundError) as exc:
     st.error(f"Prediksi belum dapat dijalankan. {exc}")
     insufficient = accounts.loc[accounts["total_bets"].lt(MIN_BETS)]
     if not insufficient.empty:
-        st.dataframe(insufficient.assign(risk_level=INSUFFICIENT), hide_index=True)
+        st.dataframe(insufficient.assign(risk_level=INSUFFICIENT), hide_index=True, use_container_width=True)
     st.stop()
 
 st.session_state["scored_batch"] = result
 
-c_tot, c_hi, c_rev = st.columns(3)
+c_tot, c_hi, c_rev = st.columns(3, gap="small")
 c_tot.metric("Total Akun Valid", f"{len(result):,}")
 c_hi.metric("Risiko Tinggi", f"{int(result['risk_level'].eq('Tinggi').sum()):,}")
-c_rev.metric("Review Manual (Anomali)", f"{int(result['risk_level'].eq('Review manual').sum()):,}")
+c_rev.metric("Review Manual", f"{int(result['risk_level'].eq('Review manual').sum()):,}")
 
-levels = sorted(result["risk_level"].dropna().unique())
-chosen = st.multiselect("Filter level risiko", levels, default=levels)
-st.dataframe(result[result["risk_level"].isin(chosen)], hide_index=True, use_container_width=True)
+with st.container(border=True):
+    levels = sorted(result["risk_level"].dropna().unique())
+    chosen = st.multiselect("Filter level risiko", levels, default=levels)
+    st.dataframe(result[result["risk_level"].isin(chosen)], hide_index=True, use_container_width=True)
 
-st.download_button(
-    "Unduh semua hasil (CSV)",
-    result.to_csv(index=False).encode("utf-8"),
-    file_name="gamblerisk_results.csv",
-    mime="text/csv",
-    type="primary",
-)
+    st.download_button(
+        "Unduh semua hasil (CSV)",
+        result.to_csv(index=False).encode("utf-8"),
+        file_name="gamblerisk_results.csv",
+        mime="text/csv",
+        type="primary",
+    )

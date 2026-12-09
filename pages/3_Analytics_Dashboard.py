@@ -14,7 +14,7 @@ from pages.shared.scoring import (
     predicted_accounts,
     synthetic_radar,
 )
-from pages.shared.ui import inject_theme
+from pages.shared.ui import setup_shell
 from src.visualization import (
     plot_pca_2d,
     plot_pca_3d,
@@ -25,10 +25,9 @@ from src.visualization import (
     plot_turnover_by_risk,
 )
 
-st.set_page_config(page_title="Analytics Dashboard | GambleRisk Guard", page_icon="📊", layout="wide")
-inject_theme()
-st.markdown('<div class="bento-eyebrow">Modul 03 · Risk Monitoring & PCA Space</div>', unsafe_allow_html=True)
-st.title("Analytics Dashboard")
+st.set_page_config(page_title="Statistics | GambleRisk Guard", page_icon=":material/monitoring:", layout="wide")
+setup_shell("analytics")
+st.markdown('<div style="font-size:1.75rem;font-weight:800;letter-spacing:-0.02em;">Analytics Dashboard</div>', unsafe_allow_html=True)
 st.caption(DISCLAIMER)
 
 sources = {}
