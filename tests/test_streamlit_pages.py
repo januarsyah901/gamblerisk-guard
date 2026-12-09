@@ -78,7 +78,7 @@ def test_batch_keeps_invalid_rows_separate_and_dashboard_summarizes_only_scores(
     def prepare(uploaded):
         invalid = uploaded["account_id"].eq("bad")
         valid = uploaded.loc[~invalid].copy()
-        numeric = [*FEATURES, "total_profit"]
+        numeric = [col for col in [*FEATURES, "total_profit"] if col in valid.columns]
         valid[numeric] = valid[numeric].apply(pd.to_numeric)
         return valid, uploaded.loc[invalid].assign(alasan="win_rate di luar batas")
 
