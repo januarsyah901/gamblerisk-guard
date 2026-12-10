@@ -4,7 +4,12 @@ import streamlit as st
 from pages.shared.scoring import DATA_DIR
 from pages.shared.ui import ICONS, setup_shell
 
-st.set_page_config(page_title="Bank AML Sim | GambleRisk Guard", page_icon=":material/account_balance:", layout="wide")
+st.set_page_config(
+    page_title="Bank AML Sim | GambleRisk Guard",
+    page_icon=":material/account_balance:",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
 setup_shell("bank_aml")
 
 
