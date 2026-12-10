@@ -19,6 +19,10 @@ ICONS = {
 }
 
 NAV_ITEMS = [
+    ("monitoring", "app.py", "Dashboard", ":material/grid_view:"),
+    ("simulator", "pages/1_Single_Profile_Simulator.py", "Simulator", ":material/tune:"),
+    ("auditor", "pages/2_Batch_CSV_Auditor.py", "Batch Audit", ":material/fact_check:"),
+    ("analytics", "pages/3_Analytics_Dashboard.py", "Statistics", ":material/monitoring:"),
     ("bank_aml", "pages/4_Banking_AML_Preview.py", "Bank AML Sim", ":material/account_balance:"),
 ]
 
@@ -486,17 +490,17 @@ def setup_shell(active_key: str):
             except Exception:
                 pass
 
-        st.markdown('<div class="sb-sec-label">Integrasi Bank</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sb-sec-label">Active Models</div>', unsafe_allow_html=True)
         st.markdown(
-            f'<div class="sb-item">{ICONS["cpu"]}<span>AML Risk Engine</span></div>'
-            f'<div class="sb-item">{ICONS["layers"]}<span>Core Banking Stream</span></div>',
+            f'<div class="sb-item">{ICONS["cpu"]}<span>K-Means (k=5)</span></div>'
+            f'<div class="sb-item">{ICONS["layers"]}<span>GMM Full + IForest</span></div>',
             unsafe_allow_html=True,
         )
-        st.markdown('<div class="sb-sec-label">Status Kepatuhan</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sb-sec-label">Risk Tiers</div>', unsafe_allow_html=True)
         st.markdown(
-            '<div class="sb-item"><span class="sb-dot" style="background:#dc3545;"></span><span>Tinggi (Eskalasi AML)</span></div>'
-            '<div class="sb-item"><span class="sb-dot" style="background:#ffc107;"></span><span>Review Manual</span></div>'
-            '<div class="sb-item"><span class="sb-dot" style="background:#198754;"></span><span>Perlu Dipantau</span></div>',
+            '<div class="sb-item"><span class="sb-dot" style="background:#dc3545;"></span><span>High Risk (353)</span></div>'
+            '<div class="sb-item"><span class="sb-dot" style="background:#ffc107;"></span><span>Monitor (461)</span></div>'
+            '<div class="sb-item"><span class="sb-dot" style="background:#198754;"></span><span>Low Risk (297)</span></div>',
             unsafe_allow_html=True,
         )
 
