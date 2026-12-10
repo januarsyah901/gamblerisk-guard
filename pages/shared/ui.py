@@ -116,50 +116,38 @@ def setup_shell(active_key: str):
             }}
         }}
 
-        /* Sidebar nav-pills (Bootstrap 5 .nav-link via instant st.radio + st.switch_page) */
-        section[data-testid="stSidebar"] [data-testid="stRadio"] > div {{
-            gap: 3px !important;
-        }}
-        section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] {{
-            gap: 4px !important;
+        /* Sidebar nav-pills (Bootstrap 5 .nav-link via instant st.button + st.switch_page) */
+        section[data-testid="stSidebar"] .stButton > button {{
             width: 100% !important;
-            display: flex !important;
-            flex-direction: column !important;
-        }}
-        section[data-testid="stSidebar"] [data-testid="stRadio"] label {{
-            width: 100% !important;
-            box-sizing: border-box !important;
+            justify-content: flex-start !important;
+            text-align: left !important;
             border-radius: 0.375rem !important;
-            padding: 0.5rem 0.8rem !important;
-            margin: 0 !important;
-            cursor: pointer !important;
-            background: transparent !important;
-            transition: background-color 0.15s ease, color 0.15s ease;
-        }}
-        section[data-testid="stSidebar"] [data-testid="stRadio"] label > div:not(:has([data-testid="stMarkdownContainer"])),
-        section[data-testid="stSidebar"] [data-testid="stRadio"] label > div > div:not(:has([data-testid="stMarkdownContainer"])) {{
-            display: none !important;
-        }}
-        section[data-testid="stSidebar"] [data-testid="stRadio"] label > div:has([data-testid="stMarkdownContainer"]) {{
-            width: 100% !important;
-            margin-left: 0 !important;
-        }}
-        section[data-testid="stSidebar"] [data-testid="stRadio"] label p {{
+            padding: 0.5rem 0.85rem !important;
+            margin: 1px 0 !important;
             font-size: 0.88rem !important;
             font-weight: 500 !important;
+            border: none !important;
+            background-color: transparent !important;
+            color: #adb5bd !important;
+            box-shadow: none !important;
+        }}
+        section[data-testid="stSidebar"] .stButton > button p {{
             color: #adb5bd !important;
             margin: 0 !important;
         }}
-        section[data-testid="stSidebar"] [data-testid="stRadio"] label:hover {{
+        section[data-testid="stSidebar"] .stButton > button:hover {{
             background-color: rgba(255, 255, 255, 0.08) !important;
-        }}
-        section[data-testid="stSidebar"] [data-testid="stRadio"] label:hover p {{
             color: #ffffff !important;
         }}
-        section[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) {{
-            background-color: #0d6efd !important;
+        section[data-testid="stSidebar"] .stButton > button:hover p {{
+            color: #ffffff !important;
         }}
-        section[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) p {{
+        section[data-testid="stSidebar"] .stButton > button[kind="primary"] {{
+            background-color: #0d6efd !important;
+            color: #ffffff !important;
+            font-weight: 600 !important;
+        }}
+        section[data-testid="stSidebar"] .stButton > button[kind="primary"] p {{
             color: #ffffff !important;
             font-weight: 600 !important;
         }}
@@ -500,20 +488,17 @@ def setup_shell(active_key: str):
             f'<div class="sb-sec-label">Main Navigation</div>',
             unsafe_allow_html=True,
         )
-        nav_keys = [k for k, _, _, _ in NAV_ITEMS]
-        nav_labels = {k: f"{icon} {label}" for k, _, label, icon in NAV_ITEMS}
-        nav_paths = {k: path for k, path, _, _ in NAV_ITEMS}
-        cur_idx = nav_keys.index(active_key) if active_key in nav_keys else 0
-        chosen_nav = st.radio(
-            "Main Navigation",
-            options=nav_keys,
-            index=cur_idx,
-            format_func=lambda k: nav_labels[k],
-            label_visibility="collapsed",
-            key=f"bs_nav_{active_key}",
-        )
-        if chosen_nav != active_key:
-            st.switch_page(nav_paths[chosen_nav])
+        for key, path, label, icon in NAV_ITEMS:
+            is_active = key == active_key
+            if st.button(
+                label,
+                icon=icon,
+                key=f"bs_nav_{active_key}_{key}",
+                type="primary" if is_active else "secondary",
+                use_container_width=True,
+            ):
+                if not is_active:
+                    st.switch_page(path)
 
         st.markdown('<div class="sb-sec-label">Active Models</div>', unsafe_allow_html=True)
         st.markdown(
