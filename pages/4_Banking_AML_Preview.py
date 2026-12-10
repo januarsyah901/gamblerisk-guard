@@ -1,7 +1,22 @@
 import pandas as pd
 import streamlit as st
 
-from pages.shared.ui import ICONS, setup_shell, svg_ring
+from pages.shared.ui import ICONS, setup_shell
+
+
+def _sim_ring(pct: float, label: str) -> str:
+    r = 16
+    c = 2 * 3.14159 * r
+    offset = c * (1 - max(0.0, min(100.0, pct)) / 100.0)
+    return (
+        f'<svg width="44" height="44" viewBox="0 0 40 40">'
+        f'<circle cx="20" cy="20" r="{r}" fill="none" stroke="#E4E4E7" stroke-width="3"/>'
+        f'<circle cx="20" cy="20" r="{r}" fill="none" stroke="#1C1C1F" stroke-width="3" '
+        f'stroke-dasharray="{c:.1f}" stroke-dashoffset="{offset:.1f}" stroke-linecap="round" '
+        f'transform="rotate(-90 20 20)"/>'
+        f'<text x="20" y="23" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1C1C1F">{label}</text>'
+        f"</svg>"
+    )
 
 st.set_page_config(page_title="Bank AML Sim | GambleRisk Guard", page_icon=":material/account_balance:", layout="wide")
 setup_shell("bank_aml")
@@ -100,7 +115,7 @@ with k2:
             )
         with r_r:
             st.markdown(
-                svg_ring(sim_ring_pct, f"{int(sim_ring_pct)}%", size=44, stroke="#1C1C1F", track="#E4E4E7", text="#1C1C1F"),
+                _sim_ring(sim_ring_pct, f"{int(sim_ring_pct)}%"),
                 unsafe_allow_html=True,
             )
 
