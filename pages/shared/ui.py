@@ -123,9 +123,12 @@ def setup_shell(active_key: str):
         section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] {{
             gap: 4px !important;
             width: 100% !important;
+            display: flex !important;
+            flex-direction: column !important;
         }}
         section[data-testid="stSidebar"] [data-testid="stRadio"] label {{
             width: 100% !important;
+            box-sizing: border-box !important;
             border-radius: 0.375rem !important;
             padding: 0.5rem 0.8rem !important;
             margin: 0 !important;
@@ -133,8 +136,13 @@ def setup_shell(active_key: str):
             background: transparent !important;
             transition: background-color 0.15s ease, color 0.15s ease;
         }}
-        section[data-testid="stSidebar"] [data-testid="stRadio"] label > div:first-child {{
+        section[data-testid="stSidebar"] [data-testid="stRadio"] label > div:not(:has([data-testid="stMarkdownContainer"])),
+        section[data-testid="stSidebar"] [data-testid="stRadio"] label > div > div:not(:has([data-testid="stMarkdownContainer"])) {{
             display: none !important;
+        }}
+        section[data-testid="stSidebar"] [data-testid="stRadio"] label > div:has([data-testid="stMarkdownContainer"]) {{
+            width: 100% !important;
+            margin-left: 0 !important;
         }}
         section[data-testid="stSidebar"] [data-testid="stRadio"] label p {{
             font-size: 0.88rem !important;
