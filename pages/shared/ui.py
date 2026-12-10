@@ -23,6 +23,7 @@ NAV_ITEMS = [
     ("simulator", "pages/1_Single_Profile_Simulator.py", "Simulator", ":material/tune:"),
     ("auditor", "pages/2_Batch_CSV_Auditor.py", "Batch Audit", ":material/fact_check:"),
     ("analytics", "pages/3_Analytics_Dashboard.py", "Statistics", ":material/monitoring:"),
+    ("bank_aml", "pages/4_Banking_AML_Preview.py", "Bank AML Sim", ":material/account_balance:"),
 ]
 
 
