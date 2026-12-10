@@ -53,7 +53,7 @@ def predicted_accounts(accounts):
     return accounts.loc[accounts["risk_level"].ne(INSUFFICIENT)]
 
 
-@st.cache_data
+@st.cache_data(show_spinner=False)
 def load_synthetic_reference():
     reference = pd.read_csv(DATA_DIR / "reference_profiles.csv")
     required = {"account_id", "segment", "risk_level", *FEATURES}
@@ -62,11 +62,12 @@ def load_synthetic_reference():
     return reference
 
 
-def load_training_profiles(path):
+@st.cache_data(show_spinner=False)
+def _load_training_profiles_cached(path_str: str, mtime_ns: int, size: int):
     from src.inference import REVIEW, SEGMENT_RISK
     from src.preprocessing import AGGREGATED_REQUIRED_COLS, MIN_BETS, prepare
 
-    source = pd.read_csv(path, dtype=str, keep_default_na=False)
+    source = pd.read_csv(path_str, dtype=str, keep_default_na=False)
     if not {*AGGREGATED_REQUIRED_COLS, "segment"}.issubset(source):
         raise ValueError("Profil UTS memerlukan ID akun, empat fitur dan label segment.")
     accounts, invalid = prepare(source[AGGREGATED_REQUIRED_COLS])
@@ -86,6 +87,22 @@ def load_training_profiles(path):
             raise ValueError("Label risiko UTS bertentangan dengan risiko segmen.")
         accounts["risk_level"] = risks
     return accounts
+
+
+def load_training_profiles(path):
+    p = Path(path)
+    st_info = p.stat()
+    return _load_training_profiles_cached(str(p), st_info.st_mtime_ns, st_info.st_size)
+
+
+@st.cache_data(show_spinner=False)
+def load_sample_csv_bytes() -> bytes:
+    return (DATA_DIR / "sample_test.csv").read_bytes()
+
+
+@st.cache_data(show_spinner=False)
+def load_sample_csv_df() -> pd.DataFrame:
+    return pd.read_csv(DATA_DIR / "sample_test.csv")
 
 
 def synthetic_radar(values, reference, segment):

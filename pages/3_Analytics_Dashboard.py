@@ -9,6 +9,7 @@ from pages.shared.scoring import (
     DATA_DIR,
     DISCLAIMER,
     load_reference_stats,
+    load_sample_csv_df,
     load_synthetic_reference,
     load_training_profiles,
     predicted_accounts,
@@ -24,6 +25,31 @@ from src.visualization import (
     plot_segment_medians_summary,
     plot_turnover_by_risk,
 )
+
+
+@st.cache_data(show_spinner=False)
+def _cached_training_medians_fig(medians: dict):
+    profiles = pd.DataFrame.from_dict(medians, orient="index").rename_axis("segment").reset_index()
+    return plot_segment_medians_summary(profiles)
+
+
+@st.cache_data(show_spinner=False)
+def _cached_pca_fig(ref_df: pd.DataFrame, overlay_df: pd.DataFrame, dim: str, color_by: str):
+    plot_pca = plot_pca_2d if dim == "2D" else plot_pca_3d
+    fig = plot_pca(ref_df, extra_df=overlay_df, color_by=color_by)
+    if not overlay_df.empty:
+        fig.data[-1].name = "Akun Overlay"
+    return fig
+
+
+@st.cache_data(show_spinner=False)
+def _cached_segment_comparison_fig(ref_df: pd.DataFrame, metric: str):
+    return plot_segment_comparison(ref_df, metric=metric)
+
+
+@st.cache_data(show_spinner=False)
+def _cached_segment_medians_fig(ref_df: pd.DataFrame):
+    return plot_segment_medians_summary(ref_df)
 
 st.set_page_config(
     page_title="Statistics | GambleRisk Guard",
@@ -143,8 +169,7 @@ with tab_training:
                     '<span class="bs-badge bs-badge-secondary">Reference</span></div>',
                     unsafe_allow_html=True,
                 )
-                profiles = pd.DataFrame.from_dict(medians, orient="index").rename_axis("segment").reset_index()
-                st.plotly_chart(plot_segment_medians_summary(profiles), key="training_medians", use_container_width=True)
+                st.plotly_chart(_cached_training_medians_fig(medians), key="training_medians", use_container_width=True)
         else:
             st.info("Median per segmen belum tersedia di reference_stats.json.")
 
@@ -186,19 +211,17 @@ with tab_pca:
 
         if st.checkbox("Tampilkan sampel akun sintetis"):
             try:
-                samples = pd.read_csv(DATA_DIR / "sample_test.csv")
+                samples = load_sample_csv_df()
             except (ValueError, FileNotFoundError) as exc:
                 st.warning(f"Sampel sintetis belum tersedia. {exc}")
             else:
                 overlay = pd.concat([overlay, samples], ignore_index=True)
 
-        plot_pca, components = (plot_pca_2d, 2) if dim == "2D" else (plot_pca_3d, 3)
+        components = 2 if dim == "2D" else 3
         if len(filtered_reference) < components:
             st.info(f"Pilih filter dengan minimal {components} profil referensi untuk proyeksi {dim}.")
         else:
-            fig = plot_pca(filtered_reference, extra_df=overlay, color_by=color_by)
-            if not overlay.empty:
-                fig.data[-1].name = "Akun Overlay"
+            fig = _cached_pca_fig(filtered_reference, overlay, dim, color_by)
             st.plotly_chart(fig, use_container_width=True)
 
 with tab_segments:
@@ -212,8 +235,8 @@ with tab_segments:
             st.info(f"Tidak ada profil {baseline} yang sesuai dengan filter.")
         else:
             metric = st.selectbox("Metrik perilaku", ["win_rate", "avg_cashout", "avg_bet", "total_bets"])
-            st.plotly_chart(plot_segment_comparison(filtered_reference, metric=metric), use_container_width=True)
-            st.plotly_chart(plot_segment_medians_summary(filtered_reference), use_container_width=True)
+            st.plotly_chart(_cached_segment_comparison_fig(filtered_reference, metric), use_container_width=True)
+            st.plotly_chart(_cached_segment_medians_fig(filtered_reference), use_container_width=True)
 
 with tab_radar:
     st.subheader("Radar Pembanding Profil")

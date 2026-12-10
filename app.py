@@ -14,7 +14,7 @@ st.set_page_config(
 setup_shell("monitoring")
 
 
-@st.cache_data
+@st.cache_data(show_spinner=False)
 def _load_baseline() -> pd.DataFrame:
     ref_path = DATA_DIR / "reference_profiles.csv"
     if not ref_path.exists():
@@ -26,6 +26,69 @@ def _load_baseline() -> pd.DataFrame:
         return scored
     except Exception:
         return df
+
+
+@st.cache_data(show_spinner=False)
+def _to_csv_bytes(df: pd.DataFrame) -> bytes:
+    return df.to_csv(index=False).encode("utf-8") if not df.empty else b""
+
+
+@st.cache_data(show_spinner=False)
+def _exposure_trend_fig() -> go.Figure:
+    segs = ["Low Target", "High Freq", "High Stake", "Mid Target", "High Cashout"]
+    vol_y = [0.6, 6.0, 88.6, 1.0, 3.8]
+    loss_y = [40.4, 51.1, 43.4, 60.6, 60.6]
+    fig = go.Figure()
+    fig.add_trace(
+        go.Bar(
+            x=segs,
+            y=vol_y,
+            name="Volume Share (%)",
+            marker_color="#0d6efd",
+            opacity=0.88,
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=segs,
+            y=loss_y,
+            name="Loss Rate (%)",
+            mode="lines+markers",
+            line=dict(color="#dc3545", width=2.5),
+            marker=dict(size=7, color="#dc3545"),
+        )
+    )
+    fig.update_layout(
+        margin=dict(l=12, r=12, t=20, b=32),
+        height=260,
+        paper_bgcolor="#ffffff",
+        plot_bgcolor="#ffffff",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+        xaxis=dict(showgrid=False, linecolor="#dee2e6", tickfont=dict(size=11, color="#495057")),
+        yaxis=dict(gridcolor="#e9ecef", range=[0, 108], ticksuffix="%", tickfont=dict(size=11, color="#6c757d")),
+    )
+    return fig
+
+
+@st.fragment
+def _render_compliance_checklist(anom_cnt: int, border_cnt: int) -> None:
+    with st.container(border=True):
+        checks = [
+            ("g_anom", f"Review {anom_cnt} flagged anomalies"),
+            ("g_border", f"Check {border_cnt} borderline (< 60%)"),
+            ("g_stake", "Audit High Stake caps (88.6%)"),
+            ("g_report", "Export CSV compliance log"),
+        ]
+        done = sum(1 for k, _ in checks if st.session_state.get(k, k == "g_anom"))
+        pct_done = int((done / len(checks)) * 100)
+        st.markdown(
+            f'<div class="bs-inline-header"><span>{ICONS["list"]} &nbsp;Compliance Checklist</span>'
+            f'<span class="bs-badge bs-badge-primary">{done}/{len(checks)}</span></div>'
+            f'<div class="bs-progress"><div class="bs-progress-bar" style="width:{pct_done}%;background:#0d6efd;"></div></div>',
+            unsafe_allow_html=True,
+        )
+        for key, label in checks:
+            st.checkbox(label, value=(key == "g_anom"), key=key)
 
 
 baseline_df = _load_baseline()
@@ -126,23 +189,7 @@ with k4:
 r2_left, r2_right = st.columns([5, 7], gap="medium")
 
 with r2_left:
-    with st.container(border=True):
-        checks = [
-            ("g_anom", f"Review {anom_cnt} flagged anomalies"),
-            ("g_border", f"Check {border_cnt} borderline (< 60%)"),
-            ("g_stake", "Audit High Stake caps (88.6%)"),
-            ("g_report", "Export CSV compliance log"),
-        ]
-        done = sum(1 for k, _ in checks if st.session_state.get(k, k == "g_anom"))
-        pct_done = int((done / len(checks)) * 100)
-        st.markdown(
-            f'<div class="bs-inline-header"><span>{ICONS["list"]} &nbsp;Compliance Checklist</span>'
-            f'<span class="bs-badge bs-badge-primary">{done}/{len(checks)}</span></div>'
-            f'<div class="bs-progress"><div class="bs-progress-bar" style="width:{pct_done}%;background:#0d6efd;"></div></div>',
-            unsafe_allow_html=True,
-        )
-        for key, label in checks:
-            st.checkbox(label, value=(key == "g_anom"), key=key)
+    _render_compliance_checklist(anom_cnt, border_cnt)
 
     with st.container(border=True):
         st.markdown(
@@ -156,7 +203,7 @@ with r2_left:
             f'<div class="bs-progress"><div class="bs-progress-bar" style="width:{min(anom_p * 5, 100):.1f}%;background:#0d6efd;"></div></div>',
             unsafe_allow_html=True,
         )
-        csv_bytes = active_df.to_csv(index=False).encode("utf-8") if not active_df.empty else b""
+        csv_bytes = _to_csv_bytes(active_df)
         st.download_button(
             "Download Report (CSV)",
             csv_bytes,
@@ -253,39 +300,7 @@ with r3_left:
             f'<span class="bs-badge bs-badge-primary">Volume vs Loss Rate</span></div>',
             unsafe_allow_html=True,
         )
-        segs = ["Low Target", "High Freq", "High Stake", "Mid Target", "High Cashout"]
-        vol_y = [0.6, 6.0, 88.6, 1.0, 3.8]
-        loss_y = [40.4, 51.1, 43.4, 60.6, 60.6]
-        fig = go.Figure()
-        fig.add_trace(
-            go.Bar(
-                x=segs,
-                y=vol_y,
-                name="Volume Share (%)",
-                marker_color="#0d6efd",
-                opacity=0.88,
-            )
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=segs,
-                y=loss_y,
-                name="Loss Rate (%)",
-                mode="lines+markers",
-                line=dict(color="#dc3545", width=2.5),
-                marker=dict(size=7, color="#dc3545"),
-            )
-        )
-        fig.update_layout(
-            margin=dict(l=12, r=12, t=20, b=32),
-            height=260,
-            paper_bgcolor="#ffffff",
-            plot_bgcolor="#ffffff",
-            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-            xaxis=dict(showgrid=False, linecolor="#dee2e6", tickfont=dict(size=11, color="#495057")),
-            yaxis=dict(gridcolor="#e9ecef", range=[0, 108], ticksuffix="%", tickfont=dict(size=11, color="#6c757d")),
-        )
-        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+        st.plotly_chart(_exposure_trend_fig(), use_container_width=True, config={"displayModeBar": False})
 
 with r3_right:
     with st.container(border=True):

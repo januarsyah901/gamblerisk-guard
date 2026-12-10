@@ -17,6 +17,9 @@ from sklearn.utils.validation import check_is_fitted
 from .preprocessing import FEATURE_COLS, MIN_BETS, PREDICTION_COLS, transform
 
 MODELS_DIR = Path(__file__).resolve().parents[1] / "models"
+_ARTIFACT_FILES = ("segment_map.json", "scaler.pkl", "kmeans.pkl", "gmm.pkl", "isolation_forest.pkl")
+_ARTIFACTS_CACHE: dict[tuple, tuple] = {}
+_STATS_CACHE: dict[tuple[str, str], dict] = {}
 BORDERLINE_THRESHOLD = 0.6
 SEGMENT_RISK = {
     "Target Rendah, Win Rate Tinggi": "Rendah",
@@ -60,7 +63,20 @@ def load_reference_stats() -> dict[str, dict[str, float] | dict[str, dict[str, f
     Additional metadata in the export is ignored.
     """
     filename = "reference_stats.json"
-    source = _read_json(filename)
+    path = MODELS_DIR / filename
+    try:
+        raw_text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ArtifactError(f"Gagal membaca {path}. Sediakan ekspor JSON notebook yang valid: {exc}") from exc
+
+    cache_key = (str(path), raw_text)
+    if cache_key in _STATS_CACHE:
+        return _STATS_CACHE[cache_key]
+
+    try:
+        source = json.loads(raw_text)
+    except ValueError as exc:
+        raise ArtifactError(f"Gagal membaca {path}. Sediakan ekspor JSON notebook yang valid: {exc}") from exc
 
     def feature_values(group, key):
         result = {}
@@ -86,6 +102,8 @@ def load_reference_stats() -> dict[str, dict[str, float] | dict[str, dict[str, f
         stats["segment_medians"] = {
             name: feature_values(group, f"segment_medians.{name}") for name, group in medians.items()
         }
+    _STATS_CACHE.clear()
+    _STATS_CACHE[cache_key] = stats
     return stats
 
 
@@ -120,6 +138,17 @@ def load_artifacts():
     segment_map.json is a flat object keyed by the five decimal strings "0" to "4".
     Values are the five distinct PRD segment names listed in SEGMENT_RISK.
     """
+    cache_key = None
+    try:
+        cache_key = (
+            str(MODELS_DIR),
+            tuple((f, (MODELS_DIR / f).stat().st_mtime_ns, (MODELS_DIR / f).stat().st_size) for f in _ARTIFACT_FILES),
+        )
+        if cache_key in _ARTIFACTS_CACHE:
+            return _ARTIFACTS_CACHE[cache_key]
+    except OSError:
+        pass
+
     mapping = _read_json("segment_map.json")
     if (not isinstance(mapping, dict) or set(mapping) != {str(i) for i in range(5)}
             or not all(isinstance(name, str) for name in mapping.values())
@@ -131,7 +160,11 @@ def load_artifacts():
     forest = _load_model("isolation_forest.pkl", IsolationForest)
     if kmeans.n_clusters != 5 or gmm.n_components != 5:
         raise ArtifactError("kmeans.pkl dan gmm.pkl harus memiliki lima klaster dan lima komponen.")
-    return scaler, kmeans, gmm, forest, mapping
+    bundle = (scaler, kmeans, gmm, forest, mapping)
+    if cache_key is not None:
+        _ARTIFACTS_CACHE.clear()
+        _ARTIFACTS_CACHE[cache_key] = bundle
+    return bundle
 
 
 def predict(df: pd.DataFrame) -> pd.DataFrame:

@@ -9,6 +9,7 @@ from pages.shared.scoring import (
     DISCLAIMER,
     INSUFFICIENT,
     load_reference_stats,
+    load_sample_csv_bytes,
     prepare_accounts,
     score_accounts,
     warn_outside_training_range,
@@ -95,7 +96,7 @@ with col_upload:
             if sample_path.exists():
                 st.download_button(
                     "Unduh sample_test.csv (15 skenario uji)",
-                    sample_path.read_bytes(),
+                    load_sample_csv_bytes(),
                     file_name="sample_test.csv",
                     mime="text/csv",
                 )
