@@ -13,23 +13,27 @@ from pages.shared.scoring import (
     synthetic_radar,
     warn_outside_training_range,
 )
-from pages.shared.ui import setup_shell
+from pages.shared.ui import bs_page_header, setup_shell
 from src.preprocessing import MIN_BETS
 from src.visualization import plot_radar_from_stats
 
 BADGES = {"Rendah": "🟢", "Perlu Dipantau": "🟡", "Tinggi": "🔴", "Review manual": "⚪"}
 PILL_STYLES = {
-    "Rendah": ("#E8F5E9", "#1B5E20"),
-    "Perlu Dipantau": ("#FEF3C7", "#92400E"),
-    "Tinggi": ("#FEE2E2", "#991B1B"),
-    "Review manual": ("#E4E4E7", "#18181B"),
+    "Rendah": ("#198754", "#ffffff"),
+    "Perlu Dipantau": ("#ffc107", "#212529"),
+    "Tinggi": ("#dc3545", "#ffffff"),
+    "Review manual": ("#6c757d", "#ffffff"),
 }
 
-st.set_page_config(page_title="Simulator | GambleRisk Guard", page_icon=":material/tune:", layout="wide")
+st.set_page_config(
+    page_title="Simulator | GambleRisk Guard",
+    page_icon=":material/tune:",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
 setup_shell("simulator")
 
-st.markdown('<div style="font-size:1.75rem;font-weight:800;letter-spacing:-0.02em;">Single Profile Simulator</div>', unsafe_allow_html=True)
-st.caption(DISCLAIMER)
+bs_page_header("Simulator", "Single Profile Simulator", DISCLAIMER)
 
 try:
     stats = load_reference_stats()
@@ -37,12 +41,17 @@ except (ValueError, FileNotFoundError) as exc:
     stats = None
     st.warning(f"Statistik rentang data latih belum tersedia. {exc}")
 
-col_form, col_result = st.columns([1, 1.35], gap="medium")
+# Shuffled layout: Result & Radar on LEFT, Input Form on RIGHT
+col_result, col_form = st.columns([1.35, 1.0], gap="medium")
 
 saved_result = st.session_state.get("scored_account")
 with col_form:
     with st.form("profile"):
-        st.markdown("**Behavioral Input Metrics**")
+        st.markdown(
+            '<div class="bs-inline-header"><span>Behavioral Input Metrics</span>'
+            '<span class="bs-badge bs-badge-primary">4 Features</span></div>',
+            unsafe_allow_html=True,
+        )
         values = {}
         for feature, (label, step) in FEATURES.items():
             if stats is None:
@@ -50,7 +59,7 @@ with col_form:
             else:
                 default = float(stats["median"][feature])
                 low, high = stats["p1"][feature], stats["p99"][feature]
-                help_text = f"Rentang data latih P1–P99: {low:.2f}–{high:.2f}"
+                help_text = f"Rentang data latih P1-P99: {low:.2f}-{high:.2f}"
 
             if saved_result is not None:
                 default = float(saved_result[feature])
@@ -98,10 +107,11 @@ with col_result:
             if not submitted and stats is not None:
                 warn_outside_training_range(pd.DataFrame([result]), stats)
             level = result["risk_level"]
-            bg_col, fg_col = PILL_STYLES.get(level, ("#E4E4E7", "#18181B"))
+            bg_col, fg_col = PILL_STYLES.get(level, ("#6c757d", "#ffffff"))
             st.markdown(
+                f'<div class="bs-inline-header"><span>Scoring Result &amp; Radar Profile</span>'
                 f'<span class="gr-risk-pill" style="background:{bg_col};color:{fg_col};">'
-                f'{BADGES.get(level, "")} {level}</span>',
+                f'{BADGES.get(level, "")} {level}</span></div>',
                 unsafe_allow_html=True,
             )
             st.subheader(f"{BADGES.get(level, '')} {level}")
@@ -131,5 +141,13 @@ with col_result:
                 st.info(f"Radar pembanding belum tersedia. {exc}")
     else:
         with st.container(border=True):
+            st.markdown(
+                '<div class="bs-inline-header"><span>Scoring Result &amp; Radar Profile</span>'
+                '<span class="bs-badge bs-badge-secondary">Idle</span></div>',
+                unsafe_allow_html=True,
+            )
             st.markdown("**Ready to Profile**")
-            st.caption("Adjust the 4 behavioral parameters on the left and click **Analisis** to compute K-Means segment, GMM confidence, Isolation Forest anomaly flag, and radar comparison.")
+            st.caption(
+                "Adjust the 4 behavioral parameters on the right and click **Analisis** to compute "
+                "K-Means segment, GMM confidence, Isolation Forest anomaly flag, and radar comparison."
+            )

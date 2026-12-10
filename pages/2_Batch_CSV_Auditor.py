@@ -13,7 +13,7 @@ from pages.shared.scoring import (
     score_accounts,
     warn_outside_training_range,
 )
-from pages.shared.ui import setup_shell
+from pages.shared.ui import bs_page_header, setup_shell
 from src.preprocessing import MIN_BETS
 
 
@@ -45,29 +45,61 @@ def read_csv(file):
     return pd.DataFrame(rows, columns=header), pd.DataFrame(malformed)
 
 
-st.set_page_config(page_title="Batch Audit | GambleRisk Guard", page_icon=":material/fact_check:", layout="wide")
+st.set_page_config(
+    page_title="Batch Audit | GambleRisk Guard",
+    page_icon=":material/fact_check:",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
 setup_shell("auditor")
 
-st.markdown('<div style="font-size:1.75rem;font-weight:800;letter-spacing:-0.02em;">Batch CSV Auditor</div>', unsafe_allow_html=True)
-st.caption(f"Data hanya diproses di memori sesi. {DISCLAIMER}")
+bs_page_header("Batch Audit", "Batch CSV Auditor", f"Data hanya diproses di memori sesi. {DISCLAIMER}")
 
-with st.container(border=True):
-    st.caption(
-        "Unggah CSV per akun (`account_id, total_bets, avg_bet, win_rate, avg_cashout`) "
-        "atau log taruhan (`account_id, bet, cashed_out`)."
+# Shuffled 2-column top section: Schema Guide on LEFT, Upload Dropzone on RIGHT
+col_guide, col_upload = st.columns([1.0, 1.5], gap="small")
+
+with col_guide:
+    st.markdown(
+        """
+        <div class="bs-card" style="height:100%;">
+          <div class="bs-card-header">
+            <span>Accepted CSV Formats</span>
+            <span class="bs-badge bs-badge-secondary">2 Schemas</span>
+          </div>
+          <div class="bs-card-body" style="font-size:0.84rem;color:#495057;">
+            <div style="margin-bottom:0.6rem;">
+              <b>1. Aggregated Accounts</b><br>
+              <code>account_id, total_bets, avg_bet, win_rate, avg_cashout</code>
+            </div>
+            <div>
+              <b>2. Raw Bet Logs</b><br>
+              <code>account_id, bet, cashed_out</code>
+            </div>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
-    file = st.file_uploader("Upload CSV", type="csv", label_visibility="collapsed")
-    if file is None:
-        st.session_state.pop("scored_batch", None)
-        sample_path = DATA_DIR / "sample_test.csv"
-        if sample_path.exists():
-            st.download_button(
-                "Unduh sample_test.csv (15 skenario uji)",
-                sample_path.read_bytes(),
-                file_name="sample_test.csv",
-                mime="text/csv",
-            )
-        st.stop()
+
+with col_upload:
+    with st.container(border=True):
+        st.markdown(
+            '<div class="bs-inline-header"><span>Upload CSV Dataset</span>'
+            '<span class="bs-badge bs-badge-primary">In-Memory</span></div>',
+            unsafe_allow_html=True,
+        )
+        file = st.file_uploader("Upload CSV", type="csv", label_visibility="collapsed")
+        if file is None:
+            st.session_state.pop("scored_batch", None)
+            sample_path = DATA_DIR / "sample_test.csv"
+            if sample_path.exists():
+                st.download_button(
+                    "Unduh sample_test.csv (15 skenario uji)",
+                    sample_path.read_bytes(),
+                    file_name="sample_test.csv",
+                    mime="text/csv",
+                )
+            st.stop()
 
 st.session_state.pop("scored_batch", None)
 try:
@@ -122,6 +154,11 @@ c_hi.metric("Risiko Tinggi", f"{int(result['risk_level'].eq('Tinggi').sum()):,}"
 c_rev.metric("Review Manual", f"{int(result['risk_level'].eq('Review manual').sum()):,}")
 
 with st.container(border=True):
+    st.markdown(
+        '<div class="bs-inline-header"><span>Audit Results Table</span>'
+        f'<span class="bs-badge bs-badge-success">{len(result):,} rows</span></div>',
+        unsafe_allow_html=True,
+    )
     levels = sorted(result["risk_level"].dropna().unique())
     chosen = st.multiselect("Filter level risiko", levels, default=levels)
     st.dataframe(result[result["risk_level"].isin(chosen)], hide_index=True, use_container_width=True)

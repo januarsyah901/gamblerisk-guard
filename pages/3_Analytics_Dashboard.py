@@ -14,7 +14,7 @@ from pages.shared.scoring import (
     predicted_accounts,
     synthetic_radar,
 )
-from pages.shared.ui import setup_shell
+from pages.shared.ui import bs_page_header, setup_shell
 from src.visualization import (
     plot_pca_2d,
     plot_pca_3d,
@@ -25,10 +25,14 @@ from src.visualization import (
     plot_turnover_by_risk,
 )
 
-st.set_page_config(page_title="Statistics | GambleRisk Guard", page_icon=":material/monitoring:", layout="wide")
+st.set_page_config(
+    page_title="Statistics | GambleRisk Guard",
+    page_icon=":material/monitoring:",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
 setup_shell("analytics")
-st.markdown('<div style="font-size:1.75rem;font-weight:800;letter-spacing:-0.02em;">Analytics Dashboard</div>', unsafe_allow_html=True)
-st.caption(DISCLAIMER)
+bs_page_header("Statistics", "Analytics Dashboard", DISCLAIMER)
 
 sources = {}
 if "scored_batch" in st.session_state:
@@ -71,34 +75,52 @@ with tab_results:
             count = len(predicted)
             high_risk_count = predicted["risk_level"].eq("Tinggi").sum()
 
-            col_count, col_turnover, col_high_risk = st.columns(3)
+            col_count, col_turnover, col_high_risk = st.columns(3, gap="small")
             col_count.metric("Akun diprediksi", f"{count:,}")
             turnover_text = f"{total_turnover:,.2f} bits" if turnover_available else "Tidak tersedia"
             col_turnover.metric("Estimasi perputaran dana", turnover_text)
             col_high_risk.metric("Risiko tinggi", f"{high_risk_count / count:.1%} ({high_risk_count} akun)")
 
-            col_risk, col_volume = st.columns(2)
-            with col_risk:
-                chart_type = st.radio("Format distribusi akun", ["Donut", "Batang"], horizontal=True)
-                st.plotly_chart(plot_risk_distribution(predicted, as_donut=chart_type == "Donut"))
-            with col_volume:
+            # Shuffled order: Summary Table Card ABOVE Charts, and Charts swapped
+            with st.container(border=True):
+                st.markdown(
+                    '<div class="bs-inline-header"><span>Risk Tier Breakdown Table</span>'
+                    f'<span class="bs-badge bs-badge-primary">{count:,} accounts</span></div>',
+                    unsafe_allow_html=True,
+                )
+                grouped = predicted.groupby("risk_level", observed=True)
+                summary = grouped.size().rename("Jumlah Akun").to_frame()
+                summary["% Akun"] = (summary["Jumlah Akun"] / count * 100).round(1)
                 if turnover_available:
-                    st.plotly_chart(plot_turnover_by_risk(predicted))
-                else:
-                    st.info("Estimasi perputaran dana melebihi batas perhitungan.")
+                    volume = grouped["turnover"].sum()
+                    summary["Estimasi Perputaran (bits)"] = volume
+                    summary["% Volume"] = (volume / total_turnover * 100).round(1) if total_turnover else 0.0
+                st.dataframe(
+                    summary.rename_axis("Level Risiko").reset_index(),
+                    hide_index=True,
+                    use_container_width=True,
+                )
 
-            grouped = predicted.groupby("risk_level", observed=True)
-            summary = grouped.size().rename("Jumlah Akun").to_frame()
-            summary["% Akun"] = (summary["Jumlah Akun"] / count * 100).round(1)
-            if turnover_available:
-                volume = grouped["turnover"].sum()
-                summary["Estimasi Perputaran (bits)"] = volume
-                summary["% Volume"] = (volume / total_turnover * 100).round(1) if total_turnover else 0.0
-            st.dataframe(
-                summary.rename_axis("Level Risiko").reset_index(),
-                hide_index=True,
-                use_container_width=True,
-            )
+            col_volume, col_risk = st.columns(2, gap="small")
+            with col_volume:
+                with st.container(border=True):
+                    st.markdown(
+                        '<div class="bs-inline-header"><span>Estimated Turnover by Risk</span></div>',
+                        unsafe_allow_html=True,
+                    )
+                    if turnover_available:
+                        st.plotly_chart(plot_turnover_by_risk(predicted), use_container_width=True)
+                    else:
+                        st.info("Estimasi perputaran dana melebihi batas perhitungan.")
+            with col_risk:
+                with st.container(border=True):
+                    st.markdown(
+                        '<div class="bs-inline-header"><span>Account Distribution</span></div>',
+                        unsafe_allow_html=True,
+                    )
+                    chart_type = st.radio("Format distribusi akun", ["Donut", "Batang"], horizontal=True)
+                    st.plotly_chart(plot_risk_distribution(predicted, as_donut=chart_type == "Donut"), use_container_width=True)
+
             with st.expander("High-Priority Accounts Queue & Quick Export", expanded=False):
                 priority = predicted.loc[predicted["risk_level"].isin(["Tinggi", "Review manual"])].copy()
                 if priority.empty:
@@ -115,8 +137,14 @@ with tab_training:
     else:
         medians = training_stats.get("segment_medians")
         if medians:
-            profiles = pd.DataFrame.from_dict(medians, orient="index").rename_axis("segment").reset_index()
-            st.plotly_chart(plot_segment_medians_summary(profiles), key="training_medians")
+            with st.container(border=True):
+                st.markdown(
+                    '<div class="bs-inline-header"><span>Training Segment Medians</span>'
+                    '<span class="bs-badge bs-badge-secondary">Reference</span></div>',
+                    unsafe_allow_html=True,
+                )
+                profiles = pd.DataFrame.from_dict(medians, orient="index").rename_axis("segment").reset_index()
+                st.plotly_chart(plot_segment_medians_summary(profiles), key="training_medians", use_container_width=True)
         else:
             st.info("Median per segmen belum tersedia di reference_stats.json.")
 
@@ -141,55 +169,69 @@ filtered_reference = reference.loc[
 ]
 
 with tab_pca:
-    st.subheader("Proyeksi PCA")
-    st.caption(
-        f"Sumbu PCA dihitung dari profil referensi {baseline}. Penanda overlay menunjukkan akun "
-        "hasil simulasi dan audit CSV yang memiliki prediksi, serta sampel sintetis jika dipilih."
-    )
-    col_dim, col_color = st.columns(2)
-    dim = col_dim.radio("Dimensi proyeksi", ["2D", "3D"], horizontal=True)
-    color = col_color.radio("Pewarnaan", ["Segmen perilaku", "Level risiko"], horizontal=True)
-    color_by = "segment" if color == "Segmen perilaku" else "risk_level"
+    with st.container(border=True):
+        st.markdown(
+            f'<div class="bs-inline-header"><span>Proyeksi PCA ({baseline})</span>'
+            f'<span class="bs-badge bs-badge-primary">Interactive</span></div>',
+            unsafe_allow_html=True,
+        )
+        st.caption(
+            f"Sumbu PCA dihitung dari profil referensi {baseline}. Penanda overlay menunjukkan akun "
+            "hasil simulasi dan audit CSV yang memiliki prediksi, serta sampel sintetis jika dipilih."
+        )
+        col_dim, col_color = st.columns(2)
+        dim = col_dim.radio("Dimensi proyeksi", ["2D", "3D"], horizontal=True)
+        color = col_color.radio("Pewarnaan", ["Segmen perilaku", "Level risiko"], horizontal=True)
+        color_by = "segment" if color == "Segmen perilaku" else "risk_level"
 
-    if st.checkbox("Tampilkan sampel akun sintetis"):
-        try:
-            samples = pd.read_csv(DATA_DIR / "sample_test.csv")
-        except (ValueError, FileNotFoundError) as exc:
-            st.warning(f"Sampel sintetis belum tersedia. {exc}")
+        if st.checkbox("Tampilkan sampel akun sintetis"):
+            try:
+                samples = pd.read_csv(DATA_DIR / "sample_test.csv")
+            except (ValueError, FileNotFoundError) as exc:
+                st.warning(f"Sampel sintetis belum tersedia. {exc}")
+            else:
+                overlay = pd.concat([overlay, samples], ignore_index=True)
+
+        plot_pca, components = (plot_pca_2d, 2) if dim == "2D" else (plot_pca_3d, 3)
+        if len(filtered_reference) < components:
+            st.info(f"Pilih filter dengan minimal {components} profil referensi untuk proyeksi {dim}.")
         else:
-            overlay = pd.concat([overlay, samples], ignore_index=True)
-
-    plot_pca, components = (plot_pca_2d, 2) if dim == "2D" else (plot_pca_3d, 3)
-    if len(filtered_reference) < components:
-        st.info(f"Pilih filter dengan minimal {components} profil referensi untuk proyeksi {dim}.")
-    else:
-        fig = plot_pca(filtered_reference, extra_df=overlay, color_by=color_by)
-        if not overlay.empty:
-            fig.data[-1].name = "Akun Overlay"
-        st.plotly_chart(fig)
+            fig = plot_pca(filtered_reference, extra_df=overlay, color_by=color_by)
+            if not overlay.empty:
+                fig.data[-1].name = "Akun Overlay"
+            st.plotly_chart(fig, use_container_width=True)
 
 with tab_segments:
-    st.subheader(f"Perbandingan Segmen Referensi {baseline}")
-    st.caption(f"Distribusi dan median dihitung dari profil {baseline} dalam segmen dan level risiko yang dipilih.")
-    if filtered_reference.empty:
-        st.info(f"Tidak ada profil {baseline} yang sesuai dengan filter.")
-    else:
-        metric = st.selectbox("Metrik perilaku", ["win_rate", "avg_cashout", "avg_bet", "total_bets"])
-        st.plotly_chart(plot_segment_comparison(filtered_reference, metric=metric))
-        st.plotly_chart(plot_segment_medians_summary(filtered_reference))
+    with st.container(border=True):
+        st.markdown(
+            f'<div class="bs-inline-header"><span>Perbandingan Segmen Referensi ({baseline})</span></div>',
+            unsafe_allow_html=True,
+        )
+        st.caption(f"Distribusi dan median dihitung dari profil {baseline} dalam segmen dan level risiko yang dipilih.")
+        if filtered_reference.empty:
+            st.info(f"Tidak ada profil {baseline} yang sesuai dengan filter.")
+        else:
+            metric = st.selectbox("Metrik perilaku", ["win_rate", "avg_cashout", "avg_bet", "total_bets"])
+            st.plotly_chart(plot_segment_comparison(filtered_reference, metric=metric), use_container_width=True)
+            st.plotly_chart(plot_segment_medians_summary(filtered_reference), use_container_width=True)
 
 with tab_radar:
     st.subheader("Radar Pembanding Profil")
     st.caption(f"Median segmen dan median populasi dihitung dari seluruh profil referensi {baseline}.")
-    col_input, col_chart = st.columns([1, 2])
+    # Shuffled columns: Radar chart on LEFT, Parameter Controls on RIGHT
+    col_chart, col_input = st.columns([2, 1], gap="small")
     with col_input:
-        values = {
-            "total_bets": st.number_input("Total taruhan", min_value=0, value=25),
-            "avg_bet": st.number_input("Rata-rata taruhan (bits)", min_value=0.0, value=45.0),
-            "win_rate": st.slider("Win rate", min_value=0.0, max_value=1.0, value=0.75, step=0.01),
-            "avg_cashout": st.number_input("Rata-rata cashout (x)", min_value=0.0, value=1.25),
-        }
-        segment = st.selectbox("Segmen pembanding", segments)
+        with st.container(border=True):
+            st.markdown('<div class="bs-inline-header"><span>Parameter Profil</span></div>', unsafe_allow_html=True)
+            values = {
+                "total_bets": st.number_input("Total taruhan", min_value=0, value=25),
+                "avg_bet": st.number_input("Rata-rata taruhan (bits)", min_value=0.0, value=45.0),
+                "win_rate": st.slider("Win rate", min_value=0.0, max_value=1.0, value=0.75, step=0.01),
+                "avg_cashout": st.number_input("Rata-rata cashout (x)", min_value=0.0, value=1.25),
+            }
+            segment = st.selectbox("Segmen pembanding", segments)
     with col_chart:
-        radar = plot_radar_comparison if training_path else synthetic_radar
-        st.plotly_chart(radar(values, reference, segment))
+        with st.container(border=True):
+            st.markdown('<div class="bs-inline-header"><span>Radar Comparison</span></div>', unsafe_allow_html=True)
+            radar = plot_radar_comparison if training_path else synthetic_radar
+            st.plotly_chart(radar(values, reference, segment), use_container_width=True)
