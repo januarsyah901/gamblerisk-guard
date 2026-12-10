@@ -101,7 +101,7 @@ with tab_results:
                     use_container_width=True,
                 )
 
-            col_volume, col_risk = st.columns(2, gap="small")
+            col_volume, col_risk = st.columns(2, gap="medium")
             with col_volume:
                 with st.container(border=True):
                     st.markdown(

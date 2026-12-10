@@ -82,7 +82,7 @@ if query and not active_df.empty and "account_id" in active_df.columns:
             st.dataframe(hits[cols].head(8), hide_index=True, use_container_width=True)
 
 # ======================== ROW 1: 4 BOOTSTRAP KPI CARDS ========================
-k1, k2, k3, k4 = st.columns(4, gap="small")
+k1, k2, k3, k4 = st.columns(4, gap="medium")
 with k1:
     st.markdown(
         f'<div class="bs-kpi bs-kpi-primary">'
@@ -123,7 +123,7 @@ with k4:
     )
 
 # ======================== ROW 2: SHUFFLED 5 / 7 SPLIT ========================
-r2_left, r2_right = st.columns([5, 7], gap="small")
+r2_left, r2_right = st.columns([5, 7], gap="medium")
 
 with r2_left:
     with st.container(border=True):
@@ -244,7 +244,7 @@ with r2_right:
         st.page_link("pages/2_Batch_CSV_Auditor.py", label="Open Batch Audit Archive", use_container_width=True)
 
 # ======================== ROW 3: BOTTOM 8 / 4 SPLIT ========================
-r3_left, r3_right = st.columns([8, 4], gap="small")
+r3_left, r3_right = st.columns([8, 4], gap="medium")
 
 with r3_left:
     with st.container(border=True):
@@ -277,13 +277,13 @@ with r3_left:
             )
         )
         fig.update_layout(
-            margin=dict(l=8, r=8, t=12, b=8),
-            height=230,
+            margin=dict(l=12, r=12, t=20, b=32),
+            height=260,
             paper_bgcolor="#ffffff",
             plot_bgcolor="#ffffff",
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
             xaxis=dict(showgrid=False, linecolor="#dee2e6", tickfont=dict(size=11, color="#495057")),
-            yaxis=dict(gridcolor="#e9ecef", range=[0, 105], ticksuffix="%", tickfont=dict(size=11, color="#6c757d")),
+            yaxis=dict(gridcolor="#e9ecef", range=[0, 108], ticksuffix="%", tickfont=dict(size=11, color="#6c757d")),
         )
         st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
 

@@ -56,7 +56,7 @@ setup_shell("auditor")
 bs_page_header("Batch Audit", "Batch CSV Auditor", f"Data hanya diproses di memori sesi. {DISCLAIMER}")
 
 # Shuffled 2-column top section: Schema Guide on LEFT, Upload Dropzone on RIGHT
-col_guide, col_upload = st.columns([1.0, 1.5], gap="small")
+col_guide, col_upload = st.columns([1.0, 1.5], gap="medium")
 
 with col_guide:
     st.markdown(

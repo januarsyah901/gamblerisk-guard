@@ -47,13 +47,16 @@ def setup_shell(active_key: str):
             display: none !important;
         }}
         .block-container {{
-            padding-top: 3.4rem !important;
-            padding-bottom: 2rem !important;
-            padding-left: 1.5rem !important;
-            padding-right: 1.5rem !important;
+            padding-top: 3.5rem !important;
+            padding-bottom: 2.5rem !important;
+            padding-left: 1.75rem !important;
+            padding-right: 1.75rem !important;
             max-width: 1360px;
         }}
         [data-testid="stVerticalBlock"] {{
+            gap: 1.15rem;
+        }}
+        [data-testid="stVerticalBlockBorderWrapper"] [data-testid="stVerticalBlock"] {{
             gap: 0.75rem;
         }}
 
@@ -149,14 +152,15 @@ def setup_shell(active_key: str):
             background-color: #ffffff !important;
             border: 1px solid #dee2e6 !important;
             border-radius: 0.375rem !important;
-            padding: 1rem 1.15rem !important;
+            padding: 1.15rem 1.25rem !important;
             box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.05) !important;
+            margin-bottom: 0.25rem;
         }}
         [data-testid="stForm"] {{
             background-color: #ffffff !important;
             border: 1px solid #dee2e6 !important;
             border-radius: 0.375rem !important;
-            padding: 1.15rem !important;
+            padding: 1.25rem !important;
             box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.05) !important;
         }}
         [data-testid="stMetric"] {{
@@ -236,7 +240,7 @@ def setup_shell(active_key: str):
             display: none !important;
         }}
         [data-testid="stCheckbox"] {{
-            margin-bottom: -4px !important;
+            margin-bottom: 0.15rem !important;
         }}
         [data-testid="stCheckbox"] label p {{
             font-size: 0.875rem !important;
@@ -301,14 +305,14 @@ def setup_shell(active_key: str):
             background: #ffffff;
             border: 1px solid #dee2e6;
             border-radius: 0.375rem;
-            padding: 0.85rem 1.2rem;
+            padding: 1rem 1.25rem;
             box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.04);
-            margin-bottom: 0.25rem;
+            margin-bottom: 0.35rem;
         }}
         .bs-breadcrumb {{
             font-size: 0.78rem;
             color: #6c757d;
-            margin-bottom: 2px;
+            margin-bottom: 4px;
         }}
         .bs-breadcrumb span {{
             color: #0d6efd;
@@ -325,9 +329,9 @@ def setup_shell(active_key: str):
             border: 1px solid #dee2e6;
             border-left: 4px solid #0d6efd;
             border-radius: 0.375rem;
-            padding: 0.9rem 1rem;
+            padding: 1rem 1.15rem;
             box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.05);
-            height: 100%;
+            margin-bottom: 0.25rem;
         }}
         .bs-kpi-primary {{ border-left-color: #0d6efd; }}
         .bs-kpi-danger {{ border-left-color: #dc3545; }}
@@ -339,18 +343,18 @@ def setup_shell(active_key: str):
             text-transform: uppercase;
             letter-spacing: 0.05em;
             color: #6c757d;
-            margin-bottom: 4px;
+            margin-bottom: 6px;
         }}
         .bs-kpi-val {{
             font-size: 1.65rem;
             font-weight: 700;
             color: #212529;
-            line-height: 1.15;
+            line-height: 1.2;
         }}
         .bs-kpi-sub {{
-            font-size: 0.76rem;
+            font-size: 0.78rem;
             color: #6c757d;
-            margin-top: 4px;
+            margin-top: 6px;
         }}
         .bs-card {{
             background: #ffffff;
@@ -358,37 +362,38 @@ def setup_shell(active_key: str):
             border-radius: 0.375rem;
             box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.05);
             overflow: hidden;
+            margin-bottom: 0.5rem;
         }}
         .bs-card-header {{
             background: #f8f9fa;
             border-bottom: 1px solid #dee2e6;
-            padding: 0.6rem 1rem;
+            padding: 0.75rem 1.1rem;
             font-weight: 600;
-            font-size: 0.9rem;
+            font-size: 0.92rem;
             color: #212529;
             display: flex;
             justify-content: space-between;
             align-items: center;
         }}
         .bs-card-body {{
-            padding: 0.9rem 1rem;
+            padding: 1rem 1.1rem;
         }}
         .bs-inline-header {{
             background: #f8f9fa;
-            border-bottom: 1px solid #dee2e6;
-            margin: -1rem -1.15rem 0.85rem -1.15rem;
-            padding: 0.6rem 1.15rem;
+            border: 1px solid #e9ecef;
+            border-radius: 0.375rem;
+            padding: 0.6rem 0.9rem;
+            margin-bottom: 0.5rem;
             font-weight: 600;
-            font-size: 0.9rem;
+            font-size: 0.92rem;
             color: #212529;
-            border-radius: 0.375rem 0.375rem 0 0;
             display: flex;
             justify-content: space-between;
             align-items: center;
         }}
         .bs-badge {{
             display: inline-block;
-            padding: 0.25em 0.55em;
+            padding: 0.28em 0.6em;
             font-size: 0.74rem;
             font-weight: 600;
             line-height: 1;
@@ -406,7 +411,7 @@ def setup_shell(active_key: str):
             background-color: #e9ecef;
             border-radius: 0.25rem;
             overflow: hidden;
-            margin: 4px 0 10px 0;
+            margin: 6px 0 14px 0;
         }}
         .bs-progress-bar {{
             height: 100%;
@@ -415,19 +420,19 @@ def setup_shell(active_key: str):
         .bs-table {{
             width: 100%;
             border-collapse: collapse;
-            font-size: 0.84rem;
+            font-size: 0.85rem;
         }}
         .bs-table th {{
             background: #f8f9fa;
             border-bottom: 2px solid #dee2e6;
             text-align: left;
-            padding: 0.5rem 0.65rem;
+            padding: 0.65rem 0.9rem;
             font-weight: 600;
             color: #495057;
         }}
         .bs-table td {{
             border-top: 1px solid #dee2e6;
-            padding: 0.55rem 0.65rem;
+            padding: 0.7rem 0.9rem;
             color: #212529;
             vertical-align: middle;
         }}
@@ -438,11 +443,11 @@ def setup_shell(active_key: str):
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 0.65rem 0.85rem;
+            padding: 0.8rem 1rem;
             border: 1px solid #dee2e6;
             border-radius: 0.375rem;
-            background: #ffffff;
-            margin-bottom: 0.5rem;
+            background: #f8f9fa;
+            margin-bottom: 0.65rem;
         }}
         .gr-risk-pill {{
             display: inline-block;
